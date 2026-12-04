@@ -3,16 +3,6 @@ export function isValidNumber(value: string): boolean {
   return value.trim() !== "" && /^-?\d+$/.test(value.trim());
 }
 
-/** Выбирает слагаемые: сумма не превышает 10. */
-export function pickOperands(random: () => number = Math.random): {
-  a: number;
-  b: number;
-} {
-  const a = Math.floor(random() * 11);
-  const b = Math.floor(random() * (11 - a));
-  return { a, b };
-}
-
 /** Форматирует текст примера для отображения. */
 export function formatProblem(a: number, b: number, operator: "+" | "-" = "+"): string {
   return `${a} ${operator} ${b} = ?`;
@@ -38,16 +28,16 @@ export function updateScore(scoreEl: HTMLElement, score: number): void {
 export type SubmitOutcome =
   | { kind: "invalid" }
   | { kind: "wrong" }
-  | { kind: "correct"; score: number; a: number; b: number; operator: "+" | "-" };
+  | { kind: "correct"; score: number };
 
-/** Обрабатывает ответ игрока и возвращает результат без привязки к DOM. */
+/** Обрабатывает ответ игрока и возвращает результат без привязки к DOM.
+ * Новый пример выбирается отдельно по весам с сервера (см. pickWeightedProblem). */
 export function processSubmit(
   value: string,
   a: number,
   b: number,
   score: number,
   operator: "+" | "-" = "+",
-  random: () => number = Math.random,
 ): SubmitOutcome {
   if (!isValidNumber(value)) {
     return { kind: "invalid" };
@@ -57,8 +47,7 @@ export function processSubmit(
 
   const expected = operator === "-" ? a - b : a + b;
   if (answer === expected) {
-    const next = pickOperands(random);
-    return { kind: "correct", score: score + 1, a: next.a, b: next.b, operator: "+" };
+    return { kind: "correct", score: score + 1 };
   }
 
   return { kind: "wrong" };

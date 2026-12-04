@@ -1,6 +1,6 @@
 import { createServer as createViteServer, type ViteDevServer } from "vite";
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { logEnd, logStart } from "./logger.js";
 import {
@@ -13,7 +13,7 @@ import {
   handleSubmitAnswer,
 } from "./auth/api.js";
 import { ensureUserLevelMigration } from "./auth/csv.js";
-import { ensureBacteriaCsv } from "./bacteria.js";
+import { BACTERIA_DIR, ensureBacteriaCsv, isMp4File } from "./bacteria.js";
 
 /** Маршрутизирует API запросы к соответствующим обработчикам. */
 async function handleApiRequest(
@@ -98,6 +98,79 @@ export async function createApp(): Promise<{
   return { server: httpServer, vite: viteServer };
 }
 
+// --- Hot reload списка бактерий ---
+
+let bacteriaWatcher: FSWatcher | null = null;
+let bacteriaRescanTimer: NodeJS.Timeout | null = null;
+const BACTERIA_RESCAN_DEBOUNCE_MS = 100;
+
+/** Планирует пересканирование бактерий (debounce от серий событий). */
+function scheduleBacteriaRescan(): void {
+  if (bacteriaRescanTimer !== null) {
+    clearTimeout(bacteriaRescanTimer);
+  }
+  bacteriaRescanTimer = setTimeout(() => {
+    bacteriaRescanTimer = null;
+    try {
+      // При отсутствии папки gif/bacteria/ игра останавливается внутри ensureBacteriaCsv()
+      ensureBacteriaCsv();
+    } catch (err) {
+      console.error("[bacteria] Ошибка при пересканировании бактерий:", err);
+    }
+  }, BACTERIA_RESCAN_DEBOUNCE_MS);
+}
+
+/**
+ * Отслеживает gif/bacteria/: только .mp4, только добавление/удаление/переименование.
+ * При изменениях пересоздаёт data/bacteria.csv.
+ */
+function startBacteriaWatcher(): void {
+  try {
+    bacteriaWatcher = watch(BACTERIA_DIR, { persistent: true }, (eventType, filename) => {
+      const name = filename === null ? null : filename.toString();
+
+      // Отслеживаемая папка исчезла — пересканировать и остановить игру
+      if (!existsSync(BACTERIA_DIR)) {
+        scheduleBacteriaRescan();
+        return;
+      }
+
+      // Реагируем только на добавление/удаление/переименование (eventType 'rename'), не на правку содержимого
+      if (eventType !== "rename") {
+        return;
+      }
+
+      // Реагируем только на .mp4
+      if (name !== null && name.length > 0 && !isMp4File(name)) {
+        return;
+      }
+
+      scheduleBacteriaRescan();
+    });
+
+    bacteriaWatcher.on("error", (err) => {
+      console.error("[bacteria] Ошибка наблюдения за папкой бактерий:", err);
+      // Проверить существование папки; при отсутствии игра будет остановлена
+      scheduleBacteriaRescan();
+    });
+  } catch (err) {
+    console.error("[bacteria] Не удалось запустить наблюдение за папкой бактерий:", err);
+    scheduleBacteriaRescan();
+  }
+}
+
+/** Останавливает наблюдение за папкой бактерий. */
+function stopBacteriaWatcher(): void {
+  if (bacteriaRescanTimer !== null) {
+    clearTimeout(bacteriaRescanTimer);
+    bacteriaRescanTimer = null;
+  }
+  if (bacteriaWatcher !== null) {
+    bacteriaWatcher.close();
+    bacteriaWatcher = null;
+  }
+}
+
 /** Запускает приложение. */
 export async function startServer(): Promise<void> {
   logStart();
@@ -105,7 +178,7 @@ export async function startServer(): Promise<void> {
   // Миграция существующих пользователей
   ensureUserLevelMigration();
 
-  // Генерация CSV со списком бактерий
+  // Генерация CSV со списком бактерий (останавливает игру, если папки gif/bacteria/ нет)
   ensureBacteriaCsv();
 
   const { server, vite: viteServer } = await createApp();
@@ -114,7 +187,11 @@ export async function startServer(): Promise<void> {
     console.log("Сервер запущен на http://localhost:3000");
   });
 
+  // Hot reload списка бактерий
+  startBacteriaWatcher();
+
   process.on("SIGINT", () => {
+    stopBacteriaWatcher();
     viteServer.close().then(() => {
       logEnd();
       process.exit(0);
@@ -122,6 +199,7 @@ export async function startServer(): Promise<void> {
   });
 
   process.on("SIGTERM", () => {
+    stopBacteriaWatcher();
     viteServer.close().then(() => {
       logEnd();
       process.exit(0);

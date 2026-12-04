@@ -4,7 +4,6 @@ import {
   formatProblem,
   hideError,
   isValidNumber,
-  pickOperands,
   processSubmit,
   showError,
   updateScore,
@@ -30,29 +29,6 @@ describe("isValidNumber", () => {
     expect(isValidNumber("   ")).toBe(false);
     expect(isValidNumber("3.5")).toBe(false);
     expect(isValidNumber("abc")).toBe(false);
-  });
-});
-
-describe("pickOperands", () => {
-  it("возвращает сумму не больше 10", () => {
-    const random = vi
-      .fn()
-      .mockReturnValueOnce(0.5)
-      .mockReturnValueOnce(0.5);
-
-    const { a, b } = pickOperands(random);
-    expect(a + b).toBeLessThanOrEqual(10);
-    expect(a).toBeGreaterThanOrEqual(0);
-    expect(b).toBeGreaterThanOrEqual(0);
-  });
-
-  it("использует детерминированный random", () => {
-    const random = vi
-      .fn()
-      .mockReturnValueOnce(0)
-      .mockReturnValueOnce(0);
-
-    expect(pickOperands(random)).toEqual({ a: 0, b: 0 });
   });
 });
 
@@ -107,25 +83,17 @@ describe("processSubmit", () => {
   });
 
   it("проверяет правильный ответ для сложения", () => {
-    const result = processSubmit("5", 2, 3, 0, "+");
-    expect(result.kind).toBe("correct");
-    if (result.kind === "correct") {
-      expect(result.score).toBe(1);
-      expect(result.operator).toBe("+");
-      expect(result.a).toBeTypeOf("number");
-      expect(result.b).toBeTypeOf("number");
-    }
+    expect(processSubmit("5", 2, 3, 0, "+")).toEqual({
+      kind: "correct",
+      score: 1,
+    });
   });
 
   it("проверяет правильный ответ для вычитания", () => {
-    const result = processSubmit("2", 5, 3, 0, "-");
-    expect(result.kind).toBe("correct");
-    if (result.kind === "correct") {
-      expect(result.score).toBe(1);
-      expect(result.operator).toBe("+");
-      expect(result.a).toBeTypeOf("number");
-      expect(result.b).toBeTypeOf("number");
-    }
+    expect(processSubmit("2", 5, 3, 0, "-")).toEqual({
+      kind: "correct",
+      score: 1,
+    });
   });
 
   it("возвращает wrong для неверного ответа при вычитании", () => {
@@ -133,14 +101,10 @@ describe("processSubmit", () => {
   });
 
   it("возвращает correct и увеличивает счёт", () => {
-    const random = vi.fn().mockReturnValue(0);
-
-    const result = processSubmit("5", 2, 3, 2, "+", random);
-    expect(result.kind).toBe("correct");
-    if (result.kind === "correct") {
-      expect(result.score).toBe(3);
-      expect(result.operator).toBe("+");
-    }
+    expect(processSubmit("5", 2, 3, 2, "+")).toEqual({
+      kind: "correct",
+      score: 3,
+    });
   });
 });
 

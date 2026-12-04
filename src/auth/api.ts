@@ -435,8 +435,6 @@ export async function handleGetWeights(
     ({ expression, weight }) => ({ expression, weight })
   );
 
-  console.log(`[handleGetWeights] ${login}: ${weightEntries.length} entries, expressions: ${weightEntries.map(e => e.expression).join(", ")}`);
-
   sendJson(res, 200, { weights: weightEntries });
 }
 

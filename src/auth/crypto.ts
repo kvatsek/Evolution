@@ -11,7 +11,7 @@ export function generateSalt(): string {
   return randomBytes(SALT_BYTES).toString("hex");
 }
 
-/** Создаёт хэш пароля с указанной солью через PBKDF2. */
+/** Создаёт хэш пароля с указанной солью через scrypt. */
 export function hashPassword(password: string, salt: string): string {
   const key = scryptSync(password, salt, KEY_BYTES, {
     N,
