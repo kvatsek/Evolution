@@ -19,6 +19,7 @@ import {
   getUserSolvedPath,
   replenishCurrentExamples,
   MIN_CURRENT_EXAMPLES,
+  MAX_LEVEL,
   addUser,
   findUserByLogin,
   updateUser,
@@ -167,8 +168,18 @@ describe("user level files", () => {
       expect(expressions.length).toBeGreaterThan(0);
     });
 
-    it("возвращает пустой массив для несуществующего уровня", () => {
+    it("читает примеры из 5_example.csv", () => {
       const expressions = getAllExpressionsForLevel(5);
+      expect(expressions.length).toBeGreaterThan(0);
+    });
+
+    it("читает примеры из 6_example.csv", () => {
+      const expressions = getAllExpressionsForLevel(6);
+      expect(expressions.length).toBeGreaterThan(0);
+    });
+
+    it("возвращает пустой массив для несуществующего уровня", () => {
+      const expressions = getAllExpressionsForLevel(7);
       expect(expressions).toEqual([]);
     });
   });
@@ -315,25 +326,25 @@ describe("user level files", () => {
     });
 
     it("на последнем уровне не переходит на несуществующий уровень", () => {
-      setupReplenishUser(4);
-      writeUserCurrentWeights(testLogin, [{ expression: "11-0", weight: 5, level: 4 }]);
-      // Текущего уровня может не хватить до 66, но уровня 5 нет.
-      const result = replenishCurrentExamples(testLogin);   // 164 + currently обычно могут добрать; проверяем, что level не стал 5
-      expect(findUserByLogin(testLogin)?.level ?? 1).toBeLessThanOrEqual(4);
-      expect(result.some((e) => e.level > 4)).toBe(false);
+      setupReplenishUser(MAX_LEVEL);
+      writeUserCurrentWeights(testLogin, [{ expression: "9+12", weight: 5, level: MAX_LEVEL }]);
+      // Текущего уровня может не хватить до 66, но следующего уровня нет.
+      const result = replenishCurrentExamples(testLogin);   // проверяем, что level не стал MAX_LEVEL + 1
+      expect(findUserByLogin(testLogin)?.level ?? 1).toBeLessThanOrEqual(MAX_LEVEL);
+      expect(result.some((e) => e.level > MAX_LEVEL)).toBe(false);
     });
   });
 
   describe("checkLevelAdvance", () => {
     it("возвращает null для пользователя на максимальном уровне", () => {
-      // Создаём пользователя с level=4
+      // Создаём пользователя с level=MAX_LEVEL
       appendFileSync(
         join(process.cwd(), "data", "users.test.csv"),
-        "maxleveluser,salt:hash,,0,4,{}\n",
+        `maxleveluser,salt:hash,,0,${MAX_LEVEL},{}\n`,
         "utf-8"
       );
 
-      const entries: any[] = [{ expression: "1+2", weight: 0, level: 4 }];
+      const entries: any[] = [{ expression: "1+2", weight: 0, level: MAX_LEVEL }];
       const solved: any[] = [];
 
       const result = checkLevelAdvance("maxleveluser", entries, solved);

@@ -121,6 +121,8 @@ export function updateUser(login: string, updates: Partial<User>): void {
 const WEIGHTS_HEADER = "expression,weight";
 const EXAMPLE_HEADER = "expression";
 export const INITIAL_WEIGHT = 5;
+/** Максимальный номер уровня. */
+export const MAX_LEVEL = 6;
 
 // --- Функции для работы с папками пользователей ---
 
@@ -131,6 +133,8 @@ const EXAMPLES_PER_LEVEL: Record<number, string> = {
   2: "2_example.csv",
   3: "3_example.csv",
   4: "4_example.csv",
+  5: "5_example.csv",
+  6: "6_example.csv",
 };
 
 /** Возвращает путь к папке пользователя. */
@@ -336,7 +340,7 @@ export function checkLevelAdvance(
   solvedEntries: SolvedEntry[]
 ): number | null {
   const user = findUserByLogin(login);
-  if (!user || user.level < 1 || user.level >= 4) {
+  if (!user || user.level < 1 || user.level >= MAX_LEVEL) {
     return null;
   }
 

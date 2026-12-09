@@ -8,6 +8,7 @@ import {
   getAllExpressionsForLevel,
   getUnsolvedExamplesFromLevel,
   INITIAL_WEIGHT,
+  MAX_LEVEL,
   readSolvedExamples,
   readUserCurrentWeights,
   readUsers,
@@ -352,8 +353,12 @@ export async function handleSubmitAnswer(
   const allUsed = [...allExprsForLevel].every(
     (expr) => solvedForLevel.has(expr) || currentForLevel.has(expr)
   );
+  // Переходить можно только если есть следующий уровень; на последнем уровне остаёмся.
+  const canAdvanceLevel =
+    currentLevel < MAX_LEVEL &&
+    getAllExpressionsForLevel(currentLevel + 1).length > 0;
 
-  if (allUsed && zeroWeightExpressions.size > 0) {
+  if (allUsed && zeroWeightExpressions.size > 0 && canAdvanceLevel) {
     // Все примеры уровня использованы + есть вес 0 → переход на уровень
     // Добавляем по одному примеру из следующего уровня на каждый удалённый
     for (let i = 0; i < zeroWeightExpressions.size; i++) {
