@@ -116,6 +116,23 @@ describe("csv", () => {
       expect(users[0].totalScore).toBe(42);
       expect(users[0].level).toBe(1);
     });
+
+    it("пропускает служебную строку `login,passwordHash,lastLogin`, но не отсеивает настоящего пользователя `login`", () => {
+      appendFileSync(
+        TEST_CSV,
+        "login,passwordHash,lastLogin,0,1,{\"correctAnswers\":0,\"totalHours\":0}\n",
+        "utf-8"
+      );
+      expect(readUsers().some((user) => user.login === "login")).toBe(false);
+
+      appendFileSync(
+        TEST_CSV,
+        "login,salt:hash,2026-01-01T00:00:00.000Z,0,1,{}\n",
+        "utf-8"
+      );
+      const realLoginUser = readUsers().find((user) => user.login === "login");
+      expect(realLoginUser?.passwordHash).toBe("salt:hash");
+    });
   });
 
   describe("writeUsers", () => {

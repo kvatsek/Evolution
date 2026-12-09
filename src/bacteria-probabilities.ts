@@ -107,9 +107,11 @@ const PLUS_TWO_UNIQUENESS_UNITS = 300;
 /**
  * Распределяет `totalUnits` поровну между получателями в сотых долях процента.
  * Остаток округления отдаётся первым получателям в детерминированном порядке.
+ * Возвращает нераспределённый остаток, если получателей нет.
  */
-function distributeUnits(row: Map<string, number>, recipients: string[], totalUnits: number): void {
-  if (recipients.length === 0 || totalUnits === 0) return;
+function distributeUnits(row: Map<string, number>, recipients: string[], totalUnits: number): number {
+  if (recipients.length === 0) return totalUnits;
+  if (totalUnits === 0) return 0;
 
   const orderedRecipients = [...recipients].sort();
   const baseUnits = Math.floor(totalUnits / orderedRecipients.length);
@@ -120,6 +122,7 @@ function distributeUnits(row: Map<string, number>, recipients: string[], totalUn
     const extraUnit = i < remainderUnits ? 1 : 0;
     row.set(recipient, (row.get(recipient) ?? 0) + baseUnits + extraUnit);
   }
+  return 0;
 }
 
 /**
@@ -164,9 +167,14 @@ export function buildBacteriaProbabilities(speciesNames: string[]): Map<string, 
         plusTwoUnits = 0;
       }
 
-      distributeUnits(row, sameUniqueness, SAME_UNIQUENESS_UNITS);
-      distributeUnits(row, plusOne, plusOneUnits);
-      distributeUnits(row, plusTwo, plusTwoUnits);
+      let remainingUnits = 0;
+      remainingUnits += distributeUnits(row, sameUniqueness, SAME_UNIQUENESS_UNITS);
+      remainingUnits += distributeUnits(row, plusOne, plusOneUnits);
+      remainingUnits += distributeUnits(row, plusTwo, plusTwoUnits);
+
+      // В неполном наборе uniqueness группа может не иметь получателей.
+      // Сохраняем остаток, возвращая его такому же виду, чтобы строка суммировалась в 100%.
+      if (remainingUnits > 0) distributeUnits(row, [parent], remainingUnits);
     }
 
     const percentageRow = new Map<string, number>();

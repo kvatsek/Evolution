@@ -32,6 +32,15 @@ import {
   renderBacteria,
   showBacteriaLayer,
 } from "./bacteria-view.js";
+import {
+  hideFirstBacteriaNotice,
+  hideFirstReproductionNotice,
+  initFirstBacteriaNotice,
+  isFirstBacteriaNoticeOpen,
+  isFirstReproductionNoticeOpen,
+  maybeShowFirstBacteriaNotice,
+  maybeShowFirstReproductionNotice,
+} from "./first-bacteria-notice.js";
 
 const scoreEl = document.getElementById("score")!;
 const levelEl = document.getElementById("level")!;
@@ -97,7 +106,7 @@ async function loadWeightsForGame(): Promise<void> {
 /** Обрабатывает отправку формы: проверяет ответ и начисляет очки. */
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (isLevelUp) return;
+  if (isLevelUp || isFirstBacteriaNoticeOpen() || isFirstReproductionNoticeOpen()) return;
   hideError(errorEl);
 
   const outcome = processSubmit(inputEl.value, a, b, score, currentOperator);
@@ -130,6 +139,10 @@ formEl.addEventListener("submit", async (event) => {
 
     // Обновляем коллекцию бактерий, если сервер её прислал
     if (result.bacteria) renderBacteria(result.bacteria);
+    // После появления первой бактерии один раз объясняем, что будет дальше
+    maybeShowFirstBacteriaNotice(result.bacteria);
+    // После первого размножения отдельно объясняем, где показано количество
+    maybeShowFirstReproductionNotice(result.bacteria);
 
     // Обновляем уровень, если сервер вернул новый
     if (result.level !== undefined && result.level > currentLevel) {
@@ -147,7 +160,7 @@ formEl.addEventListener("submit", async (event) => {
     await generateProblem();
     updateScore(scoreEl, score);
     inputEl.value = "";
-    inputEl.focus();
+    if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen()) inputEl.focus();
     return;
   }
 
@@ -172,6 +185,8 @@ async function endGame(): Promise<void> {
   if (isGameOver) return;
   isGameOver = true;
   hideBacteriaLayer();
+  hideFirstBacteriaNotice(false);
+  hideFirstReproductionNotice(false);
 
   // Сохраняем счёт и время мира на сервере
   try {
@@ -251,12 +266,26 @@ switchUserButton.addEventListener("click", async () => {
   localStorage.removeItem("authLogin");
   clearBacteria();   // смена пользователя — очистить коллекцию
   hideBacteriaLayer();
+  hideFirstBacteriaNotice(false);
+  hideFirstReproductionNotice(false);
   showLogin();
 });
 
 /** Завершает игру при нажатии клавиши Escape. */
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !isGameOver) {
+  if (event.key !== "Escape") return;
+  // Пока обучающее окно открыто, Escape закрывает его, а не завершает игру.
+  if (isFirstBacteriaNoticeOpen()) {
+    event.preventDefault();
+    hideFirstBacteriaNotice();
+    return;
+  }
+  if (isFirstReproductionNoticeOpen()) {
+    event.preventDefault();
+    hideFirstReproductionNotice();
+    return;
+  }
+  if (!isGameOver) {
     endGame();
   }
 });
@@ -287,9 +316,12 @@ async function showGame(): Promise<void> {
 
   // Коллекция бактерий: загрузить, показать слой, отрисовать
   showBacteriaLayer();
-  renderBacteria(await loadBacteria());
+  const bacteria = await loadBacteria();
+  renderBacteria(bacteria);
+  maybeShowFirstBacteriaNotice(bacteria);
+  maybeShowFirstReproductionNotice(bacteria);
 
-  inputEl.focus();
+  if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen()) inputEl.focus();
 }
 
 /** Показывает экран входа и скрывает экраны игры и регистрации. */
@@ -300,6 +332,8 @@ function showLogin(): void {
   formEl.hidden = true;
   gameEndEl.hidden = true;
   hideBacteriaLayer();
+  hideFirstBacteriaNotice(false);
+  hideFirstReproductionNotice(false);
 }
 
 /** Показывает экран регистрации и скрывает экраны входа и игры. */
@@ -308,6 +342,8 @@ function showRegister(): void {
   gameEl.hidden = true;
   registerScreen.hidden = false;
   hideBacteriaLayer();
+  hideFirstBacteriaNotice(false);
+  hideFirstReproductionNotice(false);
 }
 
 /** Обрабатывает вход пользователя. */
@@ -370,6 +406,7 @@ async function handleRegisterSubmit(
 
 /** Проверяет, авторизован ли пользователь. */
 async function checkAuth(): Promise<void> {
+  initFirstBacteriaNotice();
   const elements = getLoginElements();
   const {
     loginInput,

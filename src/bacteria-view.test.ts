@@ -103,6 +103,45 @@ describe("renderBacteria", () => {
     if (viewportHeight > 100) expect(top).toBeLessThanOrEqual(viewportHeight - 100);
   });
 
+  it("новые бактерии не пересекают таймер `#world-time`, если свободное место есть", () => {
+    document.body.innerHTML = `
+      <div id="bacteria-layer" hidden></div>
+      <div class="game"></div>
+      <div id="world-time"></div>
+    `;
+
+    const worldTimeEl = document.getElementById("world-time")!;
+    worldTimeEl.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 120,
+        right: 300,
+        bottom: 120,
+        x: 0,
+        y: 0,
+        toJSON() { return {}; },
+      }) as DOMRect;
+
+    window.innerWidth = 800;
+    window.innerHeight = 600;
+
+    let randomCall = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => (randomCall++ < 2 ? 0 : 0.8));
+
+    renderBacteria([{ species: "11111", count: 1 }]);
+    const child = layerChildren()[0];
+    const left = parseFloat(child.style.left);
+    const top = parseFloat(child.style.top);
+    const size = 100;
+
+    const overlapsWorldTime =
+      !(left + size <= 0 || 300 <= left || top + size <= 0 || 120 <= top);
+    expect(overlapsWorldTime).toBe(false);
+    expect(randomCall).toBe(4); // первая позиция внутри времени отклонена, вторая — принята
+  });
+
   it("отсутствующий видеофайл: пропускаем + предупреждение", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     renderBacteria([{ species: "no-such-species1", count: 1 }]);

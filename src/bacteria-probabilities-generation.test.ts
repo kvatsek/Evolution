@@ -80,6 +80,15 @@ describe("генерация bacteria_probabilities.csv", () => {
     expect(table.get("51313")!.get("12243")).toBe(0);
   });
 
+  it("в неполном наборе uniqueness возвращает недостижимые доли к `child===parent`, сохраняя сумму 100", () => {
+    for (const species of [["11111", "12243"], ["11111", "11312"], ["11111", "11312", "12243"], ["11111", "12243", "51313"]]) {
+      const table = buildBacteriaProbabilities(species);
+      for (const [parent, row] of table) {
+        expect(rowSum(row), `${species.join(",")} / ${parent}`).toBeCloseTo(100, 5);
+      }
+    }
+  });
+
   it("сохраняет CSV в прежнем формате `parent,...`, 2 знака, без потери видов", () => {
     const tempDir = mkdtempSync(join(tmpdir(), "bacteria-probabilities-"));
     const outputPath = join(tempDir, "nested", "bacteria_probabilities.csv");

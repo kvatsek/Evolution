@@ -30,11 +30,14 @@ function getUsersCsvPath(): string {
   return join(DATA_DIR, process.env.TEST_USERS_CSV ?? "users.csv");
 }
 
-/** Гарантирует, что директория data/ существует. */
+/** Гарантирует, что директория data/ и CSV с пользователями существуют. */
 function ensureDataDir(): void {
   const csvPath = getUsersCsvPath();
   if (!existsSync(DATA_DIR)) {
-    appendFileSync(csvPath, HEADER + "\n");
+    mkdirSync(DATA_DIR, { recursive: true });
+  }
+  if (!existsSync(csvPath)) {
+    writeFileSync(csvPath, HEADER + "\n", "utf-8");
   }
 }
 
@@ -45,7 +48,12 @@ export function readUsers(): User[] {
   const lines = content
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && line !== HEADER);
+    .filter(
+      (line) =>
+        line.length > 0 &&
+        line !== HEADER &&
+        !line.startsWith("login,passwordHash,lastLogin,"),
+    );
 
   return lines.map((line) => {
     // worldTime — JSON строка с запятыми, парсим первые 5 полей, остальное — worldTime

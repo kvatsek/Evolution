@@ -395,3 +395,145 @@ button:hover {
     padding: 1px 5px;
   }
 }
+
+/* --- Первое появление бактерии --- */
+.first-bacteria-notice {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.58);
+}
+
+.first-bacteria-notice[hidden] {
+  display: none;
+}
+
+.first-bacteria-card {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: calc(100vh - 3rem);
+  overflow-y: auto;
+  padding: 1.5rem 1.6rem 1.4rem;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 14px 45px rgba(0, 0, 0, 0.28);
+  color: #1a1a2e;
+  text-align: center;
+}
+
+.first-bacteria-card h1 {
+  margin: 0.25rem 0 1rem;
+  color: #667eea;
+  font-size: clamp(1.35rem, 4vw, 1.8rem);
+}
+
+/* Первый экран события: заголовок крупнее на 20%. */
+.first-bacteria-card.first-bacteria-main-view h1 {
+  font-size: clamp(1.62rem, 4.8vw, 2.16rem);
+}
+
+.first-bacteria-card h2 {
+  margin: 0 0 0.9rem;
+  color: #667eea;
+  font-size: 1.25rem;
+}
+
+.first-bacteria-card h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+}
+
+.first-bacteria-illustration {
+  font-size: 3.5rem;
+  line-height: 1;
+}
+
+.first-bacteria-card p {
+  margin: 0.65rem 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+
+/* Первый экран события: текст крупнее на 20%; экран с ответами не меняем. */
+#first-bacteria-main p {
+  font-size: 1.26rem;
+}
+
+.first-bacteria-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin-top: 1.1rem;
+}
+
+.first-bacteria-buttons button {
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.first-bacteria-secondary {
+  background: #fff !important;
+  color: #667eea !important;
+  border: 2px solid #667eea !important;
+}
+
+.first-bacteria-secondary:hover {
+  background: #667eea !important;
+  color: #fff !important;
+}
+
+.first-bacteria-questions {
+  margin: 0;
+  padding-left: 1.4rem;
+  text-align: left;
+}
+
+.first-bacteria-questions li {
+  margin: 0.85rem 0;
+}
+
+.first-bacteria-questions details {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f8f9ff;
+}
+
+.first-bacteria-questions summary {
+  cursor: pointer;
+  color: #667eea;
+  font-weight: 700;
+}
+
+.first-bacteria-questions details p {
+  font-size: 1rem;
+}
+
+@media (max-width: 520px) {
+  .first-bacteria-notice {
+    padding: 0.8rem;
+  }
+  .first-bacteria-card {
+    max-height: calc(100vh - 1.6rem);
+    padding: 1.1rem;
+  }
+  .first-bacteria-buttons {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Одноразовое сообщение о первом размножении. */
+.first-reproduction-button {
+  display: block;
+  width: 100%;
+  margin-top: 1.1rem;
+  padding: 0.85rem 1rem;
+  font-size: 1.12rem;
+  font-weight: 700;
+}

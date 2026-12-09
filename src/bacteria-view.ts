@@ -161,7 +161,10 @@ function tryPlay(video: HTMLVideoElement | null): void {
   }
 }
 
-/** Размещает контейнер в случайном свободном месте viewport. */
+/**
+ * Размещает контейнер в случайном свободном месте viewport.
+ * Не пересекать `.game`, `#world-time`, по возможности — другие бактерии.
+ */
 function placeBacterium(container: HTMLDivElement): void {
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
@@ -175,6 +178,15 @@ function placeBacterium(container: HTMLDivElement): void {
     const gameRect = gameEl.getBoundingClientRect();
     if (gameRect.width > 0 && gameRect.height > 0) {
       blocked.push(inflate(toRect(gameRect), GAME_MARGIN_PX));
+    }
+  }
+
+  // Не пересекать таймер времени мира в левом верхнем углу
+  const worldTimeEl = document.getElementById("world-time");
+  if (worldTimeEl) {
+    const worldTimeRect = worldTimeEl.getBoundingClientRect();
+    if (worldTimeRect.width > 0 && worldTimeRect.height > 0) {
+      blocked.push(inflate(toRect(worldTimeRect), GAME_MARGIN_PX));
     }
   }
 

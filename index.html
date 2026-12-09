@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Игра: сложение до 10</title>
+    <title>Эволюция</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -38,7 +38,7 @@
     </div>
 
     <div class="game" id="game" hidden>
-      <h1>Сложение до 10</h1>
+      <h1>Сложение и вычитание</h1>
       <p id="user-login"></p>
       <p id="level"></p>
       <p class="score">Очки: <span id="score">0</span></p>
@@ -56,6 +56,106 @@
       </form>
       <button id="finish-button" class="finish-button">Завершить игру</button>
       <p class="error" id="error" hidden></p>
+    </div>
+
+    <div class="first-bacteria-notice" id="first-bacteria-notice" hidden>
+      <section
+        class="first-bacteria-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="first-bacteria-title"
+      >
+        <div class="first-bacteria-illustration" aria-hidden="true">🦠</div>
+        <h1 id="first-bacteria-title">Твоя первая бактерия! 🦠</h1>
+
+        <div id="first-bacteria-main">
+          <p>
+            Каждые 10 правильно решённых примеров в твоём мире проходит один час.<br />
+            Время меняется, и появляются новые виды живых организмов.<br />
+            Пока это маленькие бактерии.
+          </p>
+          <p>
+            Если ты будешь продолжать правильно решать всё более трудные примеры,
+            мир будет развиваться. <strong>Эволюция не остановится!</strong>
+          </p>
+          <div class="first-bacteria-buttons">
+            <button id="first-bacteria-understand" type="button">Понятно</button>
+            <button id="first-bacteria-confused" type="button" class="first-bacteria-secondary">
+              Непонятно
+            </button>
+          </div>
+        </div>
+
+        <div id="first-bacteria-help" hidden>
+          <h2>Ответы на 3 вопроса</h2>
+          <ol class="first-bacteria-questions">
+            <li>
+              <h3>Что такое эволюция?</h3>
+              <details>
+                <summary>Открыть ответ</summary>
+                <p>
+                  Эволюция — это когда живые существа меняются, а в мире появляются новые.
+                  В этой игре первыми появляются маленькие бактерии.
+                </p>
+              </details>
+            </li>
+            <li>
+              <h3>Зачем решать примеры?</h3>
+              <details>
+                <summary>Открыть ответ</summary>
+                <p>
+                  Когда ты решаешь 10 примеров правильно, в твоём мире проходит один час.
+                  Время идёт, и мир может меняться: новые живые организмы будут удивлять тебя
+                  своим неожиданным появлением.
+                </p>
+              </details>
+            </li>
+            <li>
+              <h3>Что значит «всё более трудные примеры»?</h3>
+              <details>
+                <summary>Открыть ответ</summary>
+                <p>
+                  Сначала примеры легче, потом сложнее. Если ты продолжаешь
+                  <strong>правильно решать</strong>, мир будет развиваться дальше.
+                  Ошибки не страшны — попробуй ещё раз!
+                </p>
+              </details>
+            </li>
+          </ol>
+          <div class="first-bacteria-buttons">
+            <button id="first-bacteria-back" type="button" class="first-bacteria-secondary">Назад</button>
+            <button id="first-bacteria-help-understand" type="button">Понятно</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="first-bacteria-notice" id="first-reproduction-notice" hidden>
+      <section
+        class="first-bacteria-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="first-reproduction-title"
+      >
+        <div class="first-bacteria-illustration" aria-hidden="true">🦠</div>
+        <h1 id="first-reproduction-title">ОГО! Бактерии начали размножаться! 🦠</h1>
+        <p>Теперь живых существ становится больше.</p>
+        <p>
+          Может появиться ещё одна <strong>такая же</strong> бактерия, а может —
+          <strong>новый вид</strong>!
+        </p>
+        <p>
+          У каждой бактерии в <strong>правом верхнем уголке</strong> есть число.<br />
+          Оно показывает, <strong>сколько бактерий такого же вида</strong> сейчас есть в твоём мире.
+        </p>
+        <p>
+          Например, если стоит <strong>2</strong>, значит, таких бактерий две.<br />
+          У нового вида обычно стоит <strong>1</strong>.
+        </p>
+        <button id="first-reproduction-understand" type="button" class="first-reproduction-button">
+          Погнали скорее решать!
+        </button>
+      </section>
     </div>
 
     <div class="game-end" id="game-end" hidden>
