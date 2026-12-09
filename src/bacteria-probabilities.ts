@@ -1,9 +1,9 @@
 /**
  * Модуль работы с таблицей вероятностей размножения бактерий.
- * Таблица — статический файл `data/bacteria_probabilities.csv`; вручную не меняется.
+ * Таблица `data/bacteria_probabilities.csv` генерируется по текущему набору видов; вручную не меняется.
  */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 /**
  * Интервал размножения (в игровых часах) по уникальности вида.
@@ -91,6 +91,122 @@ export function readBacteriaProbabilities(): Map<string, Map<string, number>> {
     return new Map<string, Map<string, number>>();
   }
   return parseBacteriaProbabilities(content);
+}
+
+/** Общая сумма вероятностей строки в сотых долях процента. */
+const TOTAL_PROBABILITY_UNITS = 10000;
+/** Вероятность рождения такого же вида: 70%. */
+const SAME_SPECIES_UNITS = 7000;
+/** Вероятность рождения другого вида той же уникальности: 20%. */
+const SAME_UNIQUENESS_UNITS = 2000;
+/** Вероятность рождения вида на один уровень уникальности выше: 7%. */
+const PLUS_ONE_UNIQUENESS_UNITS = 700;
+/** Вероятность рождения вида на два уровня уникальности выше: 3%. */
+const PLUS_TWO_UNIQUENESS_UNITS = 300;
+
+/**
+ * Распределяет `totalUnits` поровну между получателями в сотых долях процента.
+ * Остаток округления отдаётся первым получателям в детерминированном порядке.
+ */
+function distributeUnits(row: Map<string, number>, recipients: string[], totalUnits: number): void {
+  if (recipients.length === 0 || totalUnits === 0) return;
+
+  const orderedRecipients = [...recipients].sort();
+  const baseUnits = Math.floor(totalUnits / orderedRecipients.length);
+  const remainderUnits = totalUnits % orderedRecipients.length;
+
+  for (let i = 0; i < orderedRecipients.length; i++) {
+    const recipient = orderedRecipients[i];
+    const extraUnit = i < remainderUnits ? 1 : 0;
+    row.set(recipient, (row.get(recipient) ?? 0) + baseUnits + extraUnit);
+  }
+}
+
+/**
+ * Строит полную матрицу вероятностей для списка видов.
+ * Строки и столбцы — все виды; значения — проценты в диапазоне [0,100].
+ */
+export function buildBacteriaProbabilities(speciesNames: string[]): Map<string, Map<string, number>> {
+  const species = [...new Set(speciesNames)]
+    .filter((name) => typeof name === "string" && name.length > 0 && Number.isInteger(getUniqueness(name)))
+    .sort();
+
+  const uniquenessBySpecies = new Map<string, number>();
+  for (const name of species) uniquenessBySpecies.set(name, getUniqueness(name));
+  const uniquenesses = [...uniquenessBySpecies.values()];
+  const maxUniqueness = uniquenesses.length > 0 ? Math.max(...uniquenesses) : 0;
+
+  const table = new Map<string, Map<string, number>>();
+  for (const parent of species) {
+    const row = new Map<string, number>();
+    for (const child of species) row.set(child, 0);
+
+    const parentUniqueness = uniquenessBySpecies.get(parent)!;
+
+    if (parentUniqueness === maxUniqueness) {
+      // Самый высокий уровень производит только себе подобных.
+      row.set(parent, TOTAL_PROBABILITY_UNITS);
+    } else {
+      // Для хранения и округления используем 1/100 процента; публичный `row` ниже конвертируется обратно.
+      row.set(parent, SAME_SPECIES_UNITS);
+
+      const sameUniqueness = species.filter(
+        (child) => child !== parent && uniquenessBySpecies.get(child) === parentUniqueness,
+      );
+      const plusOne = species.filter((child) => uniquenessBySpecies.get(child) === parentUniqueness + 1);
+      const plusTwo = species.filter((child) => uniquenessBySpecies.get(child) === parentUniqueness + 2);
+
+      let plusOneUnits = PLUS_ONE_UNIQUENESS_UNITS;
+      let plusTwoUnits = PLUS_TWO_UNIQUENESS_UNITS;
+      if (plusTwo.length === 0) {
+        // Если уровня на два выше нет, его 3% прибавляются к уровню на один выше.
+        plusOneUnits += plusTwoUnits;
+        plusTwoUnits = 0;
+      }
+
+      distributeUnits(row, sameUniqueness, SAME_UNIQUENESS_UNITS);
+      distributeUnits(row, plusOne, plusOneUnits);
+      distributeUnits(row, plusTwo, plusTwoUnits);
+    }
+
+    const percentageRow = new Map<string, number>();
+    for (const [child, value] of row) percentageRow.set(child, value / 100);
+    table.set(parent, percentageRow);
+  }
+
+  return table;
+}
+
+/** Форматирует процент с двумя знаками после запятой. */
+function formatProbability(value: number): string {
+  return value.toFixed(2);
+}
+
+/**
+ * Перезаписывает `data/bacteria_probabilities.csv` для переданного полного списка видов.
+ * Путь можно переопределить для тестов; по умолчанию используется статический CSV проекта.
+ */
+export function writeBacteriaProbabilitiesCsv(
+  speciesNames: string[],
+  outputPath: string = PROBABILITIES_CSV_PATH,
+): void {
+  // Внутренняя матрица `buildBacteriaProbabilities` возвращает проценты; вывод уже округлён
+  // до 0.01 на этапе распределения целых 1/100 процента.
+  const table = buildBacteriaProbabilities(speciesNames);
+  const children = [...new Set(speciesNames)]
+    .filter((name) => typeof name === "string" && name.length > 0 && Number.isInteger(getUniqueness(name)))
+    .sort();
+  const header = ["parent", ...children].join(",");
+  const lines = [header];
+
+  for (const [parent, row] of table) {
+    const cells = [parent];
+    for (const child of children) cells.push(formatProbability(row.get(child) ?? 0));
+    lines.push(cells.join(","));
+  }
+
+  mkdirSync(dirname(outputPath), { recursive: true });
+  writeFileSync(outputPath, lines.join("\n") + "\n", "utf-8");
 }
 
 /**

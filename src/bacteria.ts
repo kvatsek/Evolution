@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { writeBacteriaProbabilitiesCsv } from "./bacteria-probabilities.js";
 
 /** Запись о бактерии. */
 export interface BacteriaEntry {
@@ -98,5 +99,12 @@ export function ensureBacteriaCsv(): void {
     writeBacteriaCsv(bacteria);
   } catch (err) {
     console.error("[bacteria] Ошибка при создании bacteria.csv:", err);
+  }
+
+  // Полная матрица вероятностей автоматически соответствует текущему набору видов.
+  try {
+    writeBacteriaProbabilitiesCsv(bacteria.map((entry) => entry.name));
+  } catch (err) {
+    console.error("[bacteria] Ошибка при создании bacteria_probabilities.csv:", err);
   }
 }

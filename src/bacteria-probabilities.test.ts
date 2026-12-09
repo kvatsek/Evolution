@@ -81,13 +81,13 @@ describe("parseBacteriaProbabilities", () => {
 describe("readBacteriaProbabilities", () => {
   it("читает data/bacteria_probabilities.csv", () => {
     const table = readBacteriaProbabilities();
-    expect(table.size).toBe(7);
+    expect(table.size).toBe(10);
     const row = table.get("11111");
     expect(row).toBeDefined();
     expect(row?.get("11111")).toBe(70);
-    expect(row?.get("11312")).toBe(3.5);
-    expect(row?.get("12243")).toBe(3);
-    expect(row?.get("42332")).toBe(3.5);
+    expect(row?.get("11312")).toBeCloseTo(7 / 3, 1); // 7% между тремя видами U2
+    expect(row?.get("12243")).toBeCloseTo(1.5, 1); // 3% между двумя видами U3
+    expect(row?.get("42332")).toBeCloseTo(7 / 3, 1);
     expect(row?.get("12243")).not.toBe(undefined);
     expect(table.has("parent")).toBe(false);
     // нулевые вероятности присутствуют
@@ -133,7 +133,7 @@ describe("pickChildFromProbabilities", () => {
 
 describe("pickChildSpecies", () => {
   it("выбирает ребёнка по таблице data/bacteria_probabilities.csv", () => {
-    // единственный вид уникальности 3
+    // вид уникальности 3; он же является самым высоким уровнем
     expect(pickChildSpecies("12243", () => 0)).toBe("12243");
     expect(pickChildSpecies("12243", () => 0.99)).toBe("12243");
     // у 11111 первым положительным ребёнком идёт он сам
