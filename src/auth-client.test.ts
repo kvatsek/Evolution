@@ -6,6 +6,7 @@ import {
   me,
   loadUsers,
   loadWeights,
+  loadBacteria,
   submitAnswer,
   getLoginElements,
   showLoginError,
@@ -529,5 +530,117 @@ describe("auth-client", () => {
 
       document.body.innerHTML = "";
     });
+  });
+});
+
+describe("loadBacteria", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("передаёт Bearer-токен", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ bacteria: [] }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    await loadBacteria();
+
+    expect(mockFetch).toHaveBeenCalledWith("/api/bacteria", {
+      method: "GET",
+      headers: { Authorization: "Bearer test-token" },
+    });
+  });
+
+  it("корректно парсит ответ", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const collection = [
+      { species: "11111", count: 4 },
+      { species: "21211", count: 1 },
+    ];
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ bacteria: collection }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await loadBacteria();
+    expect(result).toEqual(collection);
+  });
+
+  it("без токена — пустой массив, запрос не отправляется", async () => {
+    const mockFetch = vi.fn();
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await loadBacteria();
+    expect(result).toEqual([]);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("при ошибке возвращается пустая коллекция", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: "Error" }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    expect(await loadBacteria()).toEqual([]);
+  });
+
+  it("при сетевой ошибке возвращается пустая коллекция", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockRejectedValue(new Error("network"));
+    vi.stubGlobal("fetch", mockFetch);
+
+    expect(await loadBacteria()).toEqual([]);
+  });
+});
+
+describe("submitAnswer: bacteria", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("возвращает bacteria, если сервер его прислал", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const bacteria = [{ species: "11111", count: 1 }];
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ newWeights: [], level: 1, bacteria }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await submitAnswer("1+2", true, 1, 10);
+    expect(result.bacteria).toEqual(bacteria);
+  });
+
+  it("bacteria отсутствует, если сервер его не прислал", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ newWeights: [], level: 1 }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await submitAnswer("1+2", true, 1, 10);
+    expect(result.bacteria).toBeUndefined();
+  });
+
+  it("при ошибке bacteria опускается", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: "Error" }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await submitAnswer("1+2", true, 1, 10);
+    expect(result.weights).toEqual([]);
+    expect(result.bacteria).toBeUndefined();
   });
 });

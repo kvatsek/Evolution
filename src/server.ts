@@ -4,6 +4,7 @@ import { existsSync, readFileSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
 import { logEnd, logStart } from "./logger.js";
 import {
+  handleGetBacteria,
   handleGetWeights,
   handleLogin,
   handleMe,
@@ -37,6 +38,8 @@ async function handleApiRequest(
     await handleMe(req, res);
   } else if (method === "GET" && fullPath === "/api/weights") {
     await handleGetWeights(req, res);
+  } else if (method === "GET" && fullPath === "/api/bacteria") {
+    await handleGetBacteria(req, res);
   } else if (method === "GET" && fullPath === "/api/users") {
     await handleUsers(req, res);
   } else {

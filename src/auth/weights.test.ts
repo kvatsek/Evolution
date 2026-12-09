@@ -17,6 +17,11 @@ import {
   getUserDataDir,
   getUserCurrentWeightsPath,
   getUserSolvedPath,
+  replenishCurrentExamples,
+  MIN_CURRENT_EXAMPLES,
+  addUser,
+  findUserByLogin,
+  updateUser,
 } from "./csv";
 
 describe("user level files", () => {
@@ -246,6 +251,76 @@ describe("user level files", () => {
     it("возвращает путь к solved.csv", () => {
       const path = getUserSolvedPath("charlie");
       expect(path).toBe(join(process.cwd(), "data", "charlie", "solved.csv"));
+    });
+  });
+
+  describe("replenishCurrentExamples", () => {
+    function setupReplenishUser(level: number = 1): void {
+      if (!findUserByLogin(testLogin)) {
+        addUser({
+          login: testLogin,
+          passwordHash: "",
+          lastLogin: "",
+          totalScore: 0,
+          level,
+          worldTime: { correctAnswers: 0, totalHours: 0 },
+        });
+      } else {
+        updateUser(testLogin, { level });
+      }
+      writeFileSync(solvedPath, "expression,level\n", "utf-8");
+    }
+
+    it("noop если current.csv уже содержит минимум примеров", () => {
+      setupReplenishUser(1);
+      const initial = getAllExpressionsForLevel(1).slice(0, MIN_CURRENT_EXAMPLES).map((expression) => ({
+        expression, weight: INITIAL_WEIGHT, level: 1,
+      }));
+      writeUserCurrentWeights(testLogin, initial);
+
+      const result = replenishCurrentExamples(testLogin);
+      expect(result).toEqual(initial);
+      expect(readUserCurrentWeights(testLogin)).toEqual(initial);
+    });
+
+    it("дописывает недостающие примеры текущего уровня до 66; не дублирует current/solved; вес 5", () => {
+      setupReplenishUser(1);
+      writeUserCurrentWeights(testLogin, [{ expression: "0+0", weight: 3, level: 1 }]);
+
+      const result = replenishCurrentExamples(testLogin);
+      expect(result).toHaveLength(MIN_CURRENT_EXAMPLES);
+      expect(result.filter((e) => e.expression === "0+0")).toHaveLength(1);
+      expect(result.some((e) => e.expression === "0+1")).toBe(true);
+      expect(result.filter((e) => e.expression !== "0+0").every((e) => e.weight === INITIAL_WEIGHT)).toBe(true);
+      expect(result.filter((e) => e.expression !== "0+0").every((e) => e.level === 1)).toBe(true);
+      expect(new Set(result.map((e) => e.expression)).size).toBe(result.length);
+    });
+
+    it("переходит на следующий уровень и добирает оттуда, если текущего уровня недостаточно", () => {
+      setupReplenishUser(1);
+      writeUserCurrentWeights(testLogin, [{ expression: "0+0", weight: 5, level: 1 }]);
+      const solvedLevel1 = getAllExpressionsForLevel(1)
+        .filter((expression) => expression !== "0+0")
+        .map((expression) => `${expression},1`)
+        .join("\n");
+      appendFileSync(solvedPath, solvedLevel1 + "\n", "utf-8");
+
+      const result = replenishCurrentExamples(testLogin);
+      expect(findUserByLogin(testLogin)?.level).toBe(2);
+      expect(result).toHaveLength(MIN_CURRENT_EXAMPLES); // 1 + (66 - 1); у Олега-сценария 1→(66-1); здесь 1 + 65
+      expect(result[0]).toEqual({ expression: "0+0", weight: 5, level: 1 });
+      expect(result.filter((e) => e.level === 2)).toHaveLength(MIN_CURRENT_EXAMPLES - 1);
+      expect(result.filter((e) => e.level === 2).every((e) => e.weight === INITIAL_WEIGHT)).toBe(true);
+      expect(new Set(result.map((e) => e.expression)).size).toBe(result.length);
+    });
+
+    it("на последнем уровне не переходит на несуществующий уровень", () => {
+      setupReplenishUser(4);
+      writeUserCurrentWeights(testLogin, [{ expression: "11-0", weight: 5, level: 4 }]);
+      // Текущего уровня может не хватить до 66, но уровня 5 нет.
+      const result = replenishCurrentExamples(testLogin);   // 164 + currently обычно могут добрать; проверяем, что level не стал 5
+      expect(findUserByLogin(testLogin)?.level ?? 1).toBeLessThanOrEqual(4);
+      expect(result.some((e) => e.level > 4)).toBe(false);
     });
   });
 

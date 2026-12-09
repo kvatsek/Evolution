@@ -71,8 +71,20 @@ export interface WeightEntry {
   weight: number;
 }
 
+/** Вид бактерии в коллекции пользователя. */
+export interface BacteriaSpeciesView {
+  species: string;
+  count: number;
+}
+
+/** Ответ `GET /api/bacteria`. */
+export interface BacteriaResponse {
+  bacteria: BacteriaSpeciesView[];
+}
+
 /** Ответ API на отправку ответа. */
 export interface SubmitAnswerResponse {
   newWeights: WeightEntry[];
   level?: number; // текущий уровень пользователя (может измениться при переходе)
+  bacteria?: BacteriaSpeciesView[]; // коллекция бактерий (если обновлена)
 }

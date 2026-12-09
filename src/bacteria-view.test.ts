@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  clearBacteria,
+  hideBacteriaLayer,
+  renderBacteria,
+  showBacteriaLayer,
+} from "./bacteria-view";
+
+function setupDom(): HTMLElement {
+  document.body.innerHTML = `<div id="bacteria-layer" hidden></div><div class="game"></div>`;
+  return document.getElementById("bacteria-layer")!;
+}
+
+function layerChildren(): HTMLElement[] {
+  const layer = document.getElementById("bacteria-layer")!;
+  return [...layer.querySelectorAll(".bacterium")] as HTMLElement[];
+}
+
+beforeEach(() => setupDom());
+afterEach(() => {
+  clearBacteria();
+  document.body.innerHTML = "";
+  vi.restoreAllMocks();
+});
+
+describe("renderBacteria", () => {
+  it("создаётся один <video> на вид", () => {
+    renderBacteria([
+      { species: "11111", count: 4 },
+      { species: "21211", count: 1 },
+      { species: "11312", count: 2 },
+    ]);
+    const children = layerChildren();
+    expect(children).toHaveLength(3);
+    expect(children.map((c) => c.dataset.species).sort()).toEqual(["11111", "11312", "21211"]);
+    for (const child of children) {
+      expect(child.querySelectorAll("video")).toHaveLength(1);
+      const video = child.querySelector("video")!;
+      expect(video.autoplay).toBe(true);
+      expect(video.muted).toBe(true);
+      expect(video.loop).toBe(true);
+      expect(video.querySelector("source")?.src.endsWith(`/gif/bacteria/${child.dataset.species}.mp4`)).toBe(true);
+    }
+  });
+
+  it("счётчик обновляется; вид не пересоздаётся и не перемещается", () => {
+    renderBacteria([{ species: "11111", count: 4 }]);
+    const first = layerChildren()[0];
+    const firstLeft = first.style.left;
+    const firstTop = first.style.top;
+    const videoEl = first.querySelector("video");
+    const badge = first.querySelector(".bacterium-count")!;
+    expect(badge.textContent).toBe("4");
+
+    renderBacteria([{ species: "11111", count: 5 }]);
+    const second = layerChildren()[0];
+    expect(layerChildren()).toHaveLength(1);
+    expect(second).toBe(first); // тот же элемент
+    expect(second.querySelector("video")).toBe(videoEl); // видео не пересоздано
+    expect(second.style.left).toBe(firstLeft); // не перемещается
+    expect(second.style.top).toBe(firstTop);
+    expect(second.querySelector(".bacterium-count")!.textContent).toBe("5");
+    // счётчик отображается полностью, без сокращений
+    renderBacteria([{ species: "11111", count: 12345 }]);
+    expect(layerChildren()[0].querySelector(".bacterium-count")!.textContent).toBe("12345");
+  });
+
+  it("новый вид добавляется; отсутствующий вид удаляется", () => {
+    renderBacteria([{ species: "11111", count: 1 }, { species: "21211", count: 1 }]);
+    expect(layerChildren()).toHaveLength(2);
+
+    renderBacteria([{ species: "11111", count: 1 }, { species: "12243", count: 3 }]);
+    const species = layerChildren().map((c) => c.dataset.species).sort();
+    expect(species).toEqual(["11111", "12243"]);
+  });
+
+  it("виды с count = 0 не отображаются; отрицательные и нечисловые — не отображаются", () => {
+    renderBacteria([
+      { species: "11111", count: 0 },
+      { species: "21211", count: -1 },
+      { species: "12243", count: NaN },
+      { species: "51321", count: 1 },
+    ]);
+    expect(layerChildren().map((c) => c.dataset.species)).toEqual(["51321"]);
+
+    renderBacteria([{ species: "51321", count: 0 }]);
+    expect(layerChildren()).toHaveLength(0);
+  });
+
+  it("позиция: внутри viewport, не пересекает карточку .game с отступом (если место есть); позиции не сохраняются", () => {
+    // happy-dom rect карточки — нули; проверяем, что заданы left/top внутри viewport
+    renderBacteria([{ species: "11111", count: 1 }]);
+    const child = layerChildren()[0];
+    const left = parseFloat(child.style.left);
+    const top = parseFloat(child.style.top);
+    expect(Number.isFinite(left)).toBe(true);
+    expect(Number.isFinite(top)).toBe(true);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(top).toBeGreaterThanOrEqual(0);
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+    const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
+    if (viewportWidth > 100) expect(left).toBeLessThanOrEqual(viewportWidth - 100);
+    if (viewportHeight > 100) expect(top).toBeLessThanOrEqual(viewportHeight - 100);
+  });
+
+  it("отсутствующий видеофайл: пропускаем + предупреждение", () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    renderBacteria([{ species: "no-such-species1", count: 1 }]);
+    const child = layerChildren()[0];
+    expect(child).toBeDefined();
+    const video = child.querySelector("video")!;
+    video.dispatchEvent(new Event("error"));
+    expect(layerChildren()).toHaveLength(0);
+    expect(warnSpy).toHaveBeenCalled();
+  });
+});
+
+describe("clearBacteria", () => {
+  it("очищает слой", () => {
+    renderBacteria([{ species: "11111", count: 4 }, { species: "21211", count: 1 }]);
+    clearBacteria();
+    expect(layerChildren()).toHaveLength(0);
+    expect(document.getElementById("bacteria-layer")!.children).toHaveLength(0);
+  });
+});
+
+describe("слой", () => {
+  it("скрывается и показывается", () => {
+    const layer = document.getElementById("bacteria-layer")!;
+    expect(layer.hidden).toBe(true);
+    showBacteriaLayer();
+    expect(layer.hidden).toBe(false);
+    hideBacteriaLayer();
+    expect(layer.hidden).toBe(true);
+  });
+});

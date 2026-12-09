@@ -270,6 +270,65 @@ export function getUnsolvedExamplesFromLevel(
   );
 }
 
+/** Минимальное количество записей в current.csv. */
+export const MIN_CURRENT_EXAMPLES = 66;
+
+/**
+ * Если в current.csv слишком мало примеров, дописывает недостающие до `minimum`.
+ * Сначала берёт неиспользованные примеры текущего уровня. Если их недостаточно,
+ * переходит на следующий уровень (если он существует) и добирает примеры оттуда.
+ * Возвращает актуальное содержимое current.csv.
+ */
+export function replenishCurrentExamples(
+  login: string,
+  minimum: number = MIN_CURRENT_EXAMPLES
+): CurrentEntry[] {
+  const currentEntries = readUserCurrentWeights(login);
+  if (currentEntries.length >= minimum) return currentEntries;
+
+  const user = findUserByLogin(login);
+  let activeLevel = user?.level ?? 1;
+  if (!Number.isInteger(activeLevel) || activeLevel < 1) activeLevel = 1;
+
+  const needed = minimum - currentEntries.length;
+  const currentExpressions = new Set(currentEntries.map((e) => e.expression));
+  const unsolvedCurrently = getUnsolvedExamplesFromLevel(login, activeLevel, currentExpressions);
+
+  if (unsolvedCurrently.length >= needed) {
+    for (let i = 0; i < needed; i++) {
+      const expression = unsolvedCurrently[i];
+      currentEntries.push({ expression, weight: INITIAL_WEIGHT, level: activeLevel });
+      currentExpressions.add(expression);
+    }
+  } else {
+    const nextLevel = activeLevel + 1;
+    const hasNextLevel = getAllExpressionsForLevel(nextLevel).length > 0;
+
+    if (hasNextLevel) {
+      // Текущего уровня недостаточно — переходим на следующий и добираем оттуда.
+      updateUser(login, { level: nextLevel });
+      activeLevel = nextLevel;
+
+      const unsolvedNext = getUnsolvedExamplesFromLevel(login, nextLevel, currentExpressions);
+      for (let i = 0; i < needed && i < unsolvedNext.length; i++) {
+        const expression = unsolvedNext[i];
+        currentEntries.push({ expression, weight: INITIAL_WEIGHT, level: nextLevel });
+        currentExpressions.add(expression);
+      }
+    } else {
+      // Следующего уровня нет: добавляем всё, что доступно на текущем.
+      for (let i = 0; i < unsolvedCurrently.length && currentEntries.length < minimum; i++) {
+        const expression = unsolvedCurrently[i];
+        currentEntries.push({ expression, weight: INITIAL_WEIGHT, level: activeLevel });
+        currentExpressions.add(expression);
+      }
+    }
+  }
+
+  writeUserCurrentWeights(login, currentEntries);
+  return currentEntries;
+}
+
 /** Проверяет условие перехода на следующий уровень. */
 export function checkLevelAdvance(
   login: string,

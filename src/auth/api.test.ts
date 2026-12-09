@@ -14,11 +14,20 @@ import {
   handleUsers,
   handleSubmitAnswer,
   handleGetWeights,
+  handleGetBacteria,
 } from "./api";
 import { createSession } from "./session";
-import { appendFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, rmSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
-import { readUserCurrentWeights, readSolvedExamples, findUserByLogin } from "./csv";
+import {
+  readUserCurrentWeights,
+  readSolvedExamples,
+  findUserByLogin,
+  getUserDataDir,
+  updateUser,
+  writeUserCurrentWeights,
+} from "./csv";
+import type { BacteriaSpeciesView } from "./types";
 
 const TEST_CSV = join(process.cwd(), "data", "users.test.csv");
 
@@ -604,5 +613,247 @@ describe("api", () => {
       const user = findUserByLogin("notimeupdate");
       expect(user?.worldTime).toEqual({ correctAnswers: 0, totalHours: 0 });
     });
+  });
+});
+
+// ---------- Бактерии ----------
+
+function bacteriaTotal(views: BacteriaSpeciesView[]): number {
+  return views.reduce((sum, v) => sum + v.count, 0);
+}
+
+async function registerBacteriaUser(login: string): Promise<string> {
+  const regReq = createMockReq({ login, password: "secret" });
+  const regMock = createMockRes();
+  await handleRegister(regReq, regMock.res);
+  return createSession(login).token;
+}
+
+function cleanupBacteriaUser(login: string): void {
+  rmSync(getUserDataDir(login), { recursive: true, force: true });
+}
+
+async function submitCorrect(
+  token: string,
+  i: number,
+  correctAnswers?: number,
+): Promise<{ _data: string; _status: number }> {
+  const body: Record<string, unknown> = {
+    expression: `1+${(i % 5) + 1}`,
+    correct: true,
+    correctStreak: i + 1,
+    correctAnswers: correctAnswers ?? i + 1,
+  };
+  const req = createMockReq(body, { authorization: `Bearer ${token}` });
+  const mock = createMockRes();
+  await handleSubmitAnswer(req, mock.res);
+  return mock;
+}
+
+describe("GET /api/bacteria", () => {
+  const LOGIN = `bacteria_api_get_${process.pid}`;
+
+  it("без токена → 401", async () => {
+    const req = createMockReq({});
+    const mock = createMockRes();
+    await handleGetBacteria(req, mock.res);
+    expect(mock._status).toBe(401);
+  });
+
+  it("недействительный токен → 401", async () => {
+    const req = createMockReq({}, { authorization: "Bearer no-such-token" });
+    const mock = createMockRes();
+    await handleGetBacteria(req, mock.res);
+    expect(mock._status).toBe(401);
+  });
+
+  it("с токеном → коллекция; новые часы обрабатываются", async () => {
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    // пустая коллекция до 10 правильных ответов
+    let req = createMockReq({}, { authorization: `Bearer ${token}` });
+    let mock = createMockRes();
+    await handleGetBacteria(req, mock.res);
+    expect(mock._status).toBe(200);
+    expect(JSON.parse(mock._data)).toEqual({ bacteria: [] });
+
+    updateUser(LOGIN, { worldTime: { correctAnswers: 10, totalHours: 1 } });
+
+    req = createMockReq({}, { authorization: `Bearer ${token}` });
+    mock = createMockRes();
+    await handleGetBacteria(req, mock.res);
+    expect(mock._status).toBe(200);
+    const parsed = JSON.parse(mock._data) as { bacteria: BacteriaSpeciesView[] };
+    expect(parsed.bacteria).toEqual([{ species: "11111", count: 1 }]);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+
+  it("пользователь не найден → 404", async () => {
+    const token = createSession("no-such-user-ever").token;
+    const req = createMockReq({}, { authorization: `Bearer ${token}` });
+    const mock = createMockRes();
+    await handleGetBacteria(req, mock.res);
+    expect(mock._status).toBe(404);
+  });
+});
+
+describe("submit-answer: обновление коллекции бактерий", () => {
+  it("на 10-м ответе возвращает 11111", async () => {
+    const LOGIN = `bacteria_api_10_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    let last: { _data: string; _status: number } | null = null;
+    for (let i = 0; i < 10; i++) last = await submitCorrect(token, i);
+
+    expect(last!._status).toBe(200);
+    const parsed = JSON.parse(last!._data) as { bacteria?: BacteriaSpeciesView[] };
+    expect(parsed.bacteria).toBeDefined();
+    expect(parsed.bacteria!.find((s) => s.species === "11111")?.count).toBe(1);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+
+  it("на 20-м ответе возвращает изменённую коллекцию; повторный запрос не дублирует размножение", async () => {
+    const LOGIN = `bacteria_api_20_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    let last: { _data: string; _status: number } | null = null;
+    for (let i = 0; i < 20; i++) last = await submitCorrect(token, i);
+
+    const parsed = JSON.parse(last!._data) as { bacteria?: BacteriaSpeciesView[] };
+    expect(parsed.bacteria).toBeDefined();
+    expect(bacteriaTotal(parsed.bacteria!)).toBe(2); // на часе 1 + часе 2 по одному размножению
+
+    // повторный запрос с тем же correctAnswers не дублирует
+    const repeated = createMockReq(
+      { expression: "1+1", correct: true, correctStreak: 20, correctAnswers: 20 },
+      { authorization: `Bearer ${token}` },
+    );
+    const repeatedMock = createMockRes();
+    await handleSubmitAnswer(repeated, repeatedMock.res);
+    expect(repeatedMock._status).toBe(200);
+
+    const checkReq = createMockReq({}, { authorization: `Bearer ${token}` });
+    const checkMock = createMockRes();
+    await handleGetBacteria(checkReq, checkMock.res);
+    const checkParsed = JSON.parse(checkMock._data) as { bacteria: BacteriaSpeciesView[] };
+    expect(bacteriaTotal(checkParsed.bacteria)).toBe(2);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+
+  it("ответы без correctAnswers не ломают API; верные и неверные ответы", async () => {
+    const LOGIN = `bacteria_api_noca_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    // верный без correctAnswers
+    let req = createMockReq({ expression: "1+2", correct: true, correctStreak: 1 }, { authorization: `Bearer ${token}` });
+    let mock = createMockRes();
+    await handleSubmitAnswer(req, mock.res);
+    expect(mock._status).toBe(200);
+
+    // неверный без correctAnswers
+    req = createMockReq({ expression: "1+2", correct: false, correctStreak: 0 }, { authorization: `Bearer ${token}` });
+    mock = createMockRes();
+    await handleSubmitAnswer(req, mock.res);
+    expect(mock._status).toBe(200);
+
+    // неверный с correctAnswers — тоже не ломает
+    req = createMockReq({ expression: "1+2", correct: false, correctStreak: 0, correctAnswers: 3 }, { authorization: `Bearer ${token}` });
+    mock = createMockRes();
+    await handleSubmitAnswer(req, mock.res);
+    expect(mock._status).toBe(200);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+});
+
+describe("replenish current.csv до минимума 66", () => {
+  it("GET /api/weights восстанавливает недостающие примеры, если current.csv слишком короткий", async () => {
+    const LOGIN = `replenish_api_get_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+    writeUserCurrentWeights(LOGIN, [{ expression: "0+0", weight: 5, level: 1 }]);
+
+    const req = createMockReq({}, { authorization: `Bearer ${token}` });
+    const mock = createMockRes();
+    await handleGetWeights(req, mock.res);
+    expect(mock._status).toBe(200);
+    const parsed = JSON.parse(mock._data) as { weights: { expression: string; weight: number }[] };
+    expect(parsed.weights).toHaveLength(66);
+    expect(new Set(parsed.weights.map((w) => w.expression)).size).toBe(66);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+
+  it("POST /api/submit-answer восстанавливает недостающие примеры, если current.csv слишком короткий", async () => {
+    const LOGIN = `replenish_api_submit_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+    writeUserCurrentWeights(LOGIN, [{ expression: "0+0", weight: 5, level: 1 }]);
+
+    const req = createMockReq(
+      { expression: "0+0", correct: false, correctStreak: 0 },
+      { authorization: `Bearer ${token}` },
+    );
+    const mock = createMockRes();
+    await handleSubmitAnswer(req, mock.res);
+    expect(mock._status).toBe(200);
+    const parsed = JSON.parse(mock._data) as { newWeights: { expression: string; weight: number }[] };
+    expect(parsed.newWeights).toHaveLength(66);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+});
+
+describe("save-score: обновление коллекции бактерий", () => {
+  it("save-score не теряет часовой тик; повторный вызов ничего не меняет", async () => {
+    const LOGIN = `bacteria_api_save_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    updateUser(LOGIN, { worldTime: { correctAnswers: 9, totalHours: 0 } });
+
+    const scoreReq = createMockReq({ score: 0, correctAnswers: 10 }, { authorization: `Bearer ${token}` });
+    const scoreMock = createMockRes();
+    await handleSaveScore(scoreReq, scoreMock.res);
+    expect(scoreMock._status).toBe(200);
+
+    let checkReq = createMockReq({}, { authorization: `Bearer ${token}` });
+    let checkMock = createMockRes();
+    await handleGetBacteria(checkReq, checkMock.res);
+    let checkParsed = JSON.parse(checkMock._data) as { bacteria: BacteriaSpeciesView[] };
+    expect(checkParsed.bacteria.find((s) => s.species === "11111")?.count).toBe(1);
+
+    // повторный вызов с тем же correctAnswers
+    const againReq = createMockReq({ score: 0, correctAnswers: 10 }, { authorization: `Bearer ${token}` });
+    const againMock = createMockRes();
+    await handleSaveScore(againReq, againMock.res);
+
+    checkReq = createMockReq({}, { authorization: `Bearer ${token}` });
+    checkMock = createMockRes();
+    await handleGetBacteria(checkReq, checkMock.res);
+    checkParsed = JSON.parse(checkMock._data) as { bacteria: BacteriaSpeciesView[] };
+    expect(bacteriaTotal(checkParsed.bacteria)).toBe(1);
+
+    cleanupBacteriaUser(LOGIN);
+  });
+
+  it("save-score без correctAnswers не ломает API", async () => {
+    const LOGIN = `bacteria_api_savenoca_${process.pid}`;
+    cleanupBacteriaUser(LOGIN);
+    const token = await registerBacteriaUser(LOGIN);
+
+    const req = createMockReq({ score: 5 }, { authorization: `Bearer ${token}` });
+    const mock = createMockRes();
+    await handleSaveScore(req, mock.res);
+    expect(mock._status).toBe(200);
+
+    cleanupBacteriaUser(LOGIN);
   });
 });

@@ -19,12 +19,19 @@ import {
   saveScore,
   showLoginError,
   showRegisterError,
+  loadBacteria,
   submitAnswer,
 } from "./auth-client.js";
 import {
   addCorrectAnswer,
   updateWorldTimeDisplay,
 } from "./world-time.js";
+import {
+  clearBacteria,
+  hideBacteriaLayer,
+  renderBacteria,
+  showBacteriaLayer,
+} from "./bacteria-view.js";
 
 const scoreEl = document.getElementById("score")!;
 const levelEl = document.getElementById("level")!;
@@ -121,6 +128,9 @@ formEl.addEventListener("submit", async (event) => {
       }
     }
 
+    // Обновляем коллекцию бактерий, если сервер её прислал
+    if (result.bacteria) renderBacteria(result.bacteria);
+
     // Обновляем уровень, если сервер вернул новый
     if (result.level !== undefined && result.level > currentLevel) {
       // Переход на новый уровень — показываем экран level-up
@@ -161,6 +171,7 @@ formEl.addEventListener("submit", async (event) => {
 async function endGame(): Promise<void> {
   if (isGameOver) return;
   isGameOver = true;
+  hideBacteriaLayer();
 
   // Сохраняем счёт и время мира на сервере
   try {
@@ -193,6 +204,7 @@ function restartGame(): void {
   gameEl.hidden = false;
   formEl.hidden = false;
   gameEndEl.hidden = true;
+  showBacteriaLayer();
   inputEl.value = "";
   inputEl.focus();
 }
@@ -204,6 +216,7 @@ function showLevelUp(): void {
   formEl.hidden = true;
   levelUpTextEl.textContent = `Уровень ${currentLevel}!`;
   levelUpEl.hidden = false;
+  hideBacteriaLayer();
 }
 
 /** Возобновляет игру после показа экрана level-up. */
@@ -212,6 +225,7 @@ function resumeGame(): void {
   levelUpEl.hidden = true;
   gameEl.hidden = false;
   formEl.hidden = false;
+  showBacteriaLayer();
   generateProblem();
   inputEl.focus();
 }
@@ -235,6 +249,8 @@ switchUserButton.addEventListener("click", async () => {
   worldTimeState = { correctAnswers: 0, totalHours: 0 };
   localStorage.removeItem("authToken");
   localStorage.removeItem("authLogin");
+  clearBacteria();   // смена пользователя — очистить коллекцию
+  hideBacteriaLayer();
   showLogin();
 });
 
@@ -268,6 +284,11 @@ async function showGame(): Promise<void> {
   await loadWeightsForGame();
   await generateProblem();
   updateScore(scoreEl, score);
+
+  // Коллекция бактерий: загрузить, показать слой, отрисовать
+  showBacteriaLayer();
+  renderBacteria(await loadBacteria());
+
   inputEl.focus();
 }
 
@@ -278,6 +299,7 @@ function showLogin(): void {
   loginScreen.hidden = false;
   formEl.hidden = true;
   gameEndEl.hidden = true;
+  hideBacteriaLayer();
 }
 
 /** Показывает экран регистрации и скрывает экраны входа и игры. */
@@ -285,6 +307,7 @@ function showRegister(): void {
   loginScreen.hidden = true;
   gameEl.hidden = true;
   registerScreen.hidden = false;
+  hideBacteriaLayer();
 }
 
 /** Обрабатывает вход пользователя. */

@@ -1,3 +1,5 @@
+import type { BacteriaSpeciesView } from "./auth/types.js";
+
 /** Базовый URL API. */
 const API_BASE = "";
 
@@ -170,13 +172,17 @@ export async function loadWeights(): Promise<
 }
 
 /** Отправляет результат ответа на сервер для обновления весов.
- * Возвращает массив весов и текущий уровень пользователя. */
+ * Возвращает массив весов, текущий уровень пользователя и (если сервер прислал) коллекцию бактерий. */
 export async function submitAnswer(
   expression: string,
   correct: boolean,
   correctStreak: number,
   correctAnswers?: number
-): Promise<{ weights: { expression: string; weight: number }[]; level?: number }> {
+): Promise<{
+  weights: { expression: string; weight: number }[];
+  level?: number;
+  bacteria?: BacteriaSpeciesView[];
+}> {
   const token = getToken();
   if (!token) {
     console.warn("Не авторизован — ответ не отправлен");
@@ -195,10 +201,27 @@ export async function submitAnswer(
     if (!res.ok) {
       throw new Error((data as { error?: string }).error ?? "Ошибка сервера");
     }
-    return { weights: data.newWeights ?? [], level: data.level };
+    return {
+      weights: data.newWeights ?? [],
+      level: data.level,
+      bacteria: Array.isArray(data.bacteria) ? (data.bacteria as BacteriaSpeciesView[]) : undefined,
+    };
   } catch (err) {
     console.error("Не удалось отправить ответ:", (err as Error).message);
     return { weights: [] };
+  }
+}
+
+/** Загружает коллекцию бактерий текущего пользователя.
+ * Если токена нет или запрос не удался — пустой массив. */
+export async function loadBacteria(): Promise<BacteriaSpeciesView[]> {
+  const token = getToken();
+  if (!token) return [];
+  try {
+    const data = await apiGet<{ bacteria?: BacteriaSpeciesView[] }>("/api/bacteria");
+    return Array.isArray(data.bacteria) ? data.bacteria : [];
+  } catch {
+    return [];
   }
 }
 

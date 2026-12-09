@@ -1,0 +1,13 @@
+{
+  "lastProcessedHour": 15,
+  "species": {
+    "11111": {
+      "count": 10,
+      "lastReproductionHour": 15
+    },
+    "51321": {
+      "count": 3,
+      "lastReproductionHour": 15
+    }
+  }
+}

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { advanceBacteria } from "../bacteria-collection.js";
 import { generateSalt, hashPassword, verifyPassword } from "./crypto";
 import {
   addSolvedExample,
@@ -12,11 +13,13 @@ import {
   readUsers,
   updateUser,
   writeUserCurrentWeights,
+  replenishCurrentExamples,
   addUser,
 } from "./csv";
 import { createSession, extractLoginByToken } from "./session";
 import { logLogin } from "../logger.js";
 import type {
+  BacteriaResponse,
   LoginResponse,
   MeResponse,
   RegisterResponse,
@@ -190,17 +193,25 @@ export async function handleSaveScore(
     return;
   }
 
+  const storedCorrectAnswers = user.worldTime?.correctAnswers ?? 0;
+
   const newTotalScore = user.totalScore + score;
   updateUser(login, { totalScore: newTotalScore });
 
   // Обновляем worldTime, если передано количество правильных ответов
-  if (typeof correctAnswers === "number" && correctAnswers > 0) {
+  if (typeof correctAnswers === "number" && Number.isFinite(correctAnswers) && correctAnswers > 0) {
+    const newCorrectAnswers = Math.max(storedCorrectAnswers, correctAnswers); // время мира не уменьшается
     const newWorldTime: WorldTime = {
-      correctAnswers: correctAnswers,
-      totalHours: Math.floor(correctAnswers / 10),
+      correctAnswers: newCorrectAnswers,
+      totalHours: Math.floor(newCorrectAnswers / 10),
     };
     updateUser(login, { worldTime: newWorldTime });
   }
+
+  // Обработка бактерий: после обновления worldTime; если час уже обработан, вызов ничего не меняет
+  const effectiveCorrectAnswers =
+    findUserByLogin(login)?.worldTime?.correctAnswers ?? storedCorrectAnswers;
+  advanceBacteria(login, effectiveCorrectAnswers);
 
   const response: SaveScoreResponse = {
     totalScore: newTotalScore,
@@ -307,6 +318,7 @@ export async function handleSubmitAnswer(
   // Получаем уровень пользователя
   const user = findUserByLogin(login);
   const currentLevel = user?.level ?? 1;
+  const storedCorrectAnswers = user?.worldTime?.correctAnswers ?? 0;
 
   // Собираем ВСЕ примеры с весом 0
   const zeroWeightExpressions = new Set<string>();
@@ -372,17 +384,23 @@ export async function handleSubmitAnswer(
 
   writeUserCurrentWeights(login, currentEntries);
 
+  // Страховка: не допускаем слишком короткий current.csv; добираем примеры текущего / следующего уровня
+  currentEntries = replenishCurrentExamples(login);
+
   // Обновляем worldTime, если передано количество правильных ответов
-  if (typeof correctAnswers === "number" && correct) {
-    const userForUpdate = findUserByLogin(login);
-    if (userForUpdate) {
-      const newWorldTime: WorldTime = {
-        correctAnswers: correctAnswers,
-        totalHours: Math.floor(correctAnswers / 10),
-      };
-      updateUser(login, { worldTime: newWorldTime });
-    }
+  let effectiveCorrectAnswers = storedCorrectAnswers;
+  if (typeof correctAnswers === "number" && correct && Number.isFinite(correctAnswers)) {
+    const newCorrectAnswers = Math.max(storedCorrectAnswers, correctAnswers); // время мира не уменьшается
+    const newWorldTime: WorldTime = {
+      correctAnswers: newCorrectAnswers,
+      totalHours: Math.floor(newCorrectAnswers / 10),
+    };
+    updateUser(login, { worldTime: newWorldTime });
+    effectiveCorrectAnswers = newCorrectAnswers;
   }
+
+  // Обновление коллекции бактерий: после обновления worldTime
+  const bacteria = advanceBacteria(login, effectiveCorrectAnswers);
 
   // Обновляем user, чтобы получить актуальный уровень
   const updatedUser = findUserByLogin(login);
@@ -392,7 +410,9 @@ export async function handleSubmitAnswer(
     ({ expression, weight }) => ({ expression, weight })
   );
 
-  const response: SubmitAnswerResponse = { newWeights, level: updatedUser?.level };
+  // `bacteria` — актуальная коллекция; поле необязательное. По §5.3 его точно включаем,
+  // когда изменился игровой час или коллекция была инициализирована; включаем всегда.
+  const response: SubmitAnswerResponse = { newWeights, level: updatedUser?.level, bacteria };
   sendJson(res, 200, response);
 }
 
@@ -431,11 +451,47 @@ export async function handleGetWeights(
     writeUserCurrentWeights(login, currentEntries);
   }
 
+  // Если current.csv слишком короткий по любой причине — восстановить минимум примеров
+  currentEntries = replenishCurrentExamples(login);
+
   const weightEntries: WeightEntry[] = currentEntries.map(
     ({ expression, weight }) => ({ expression, weight })
   );
 
   sendJson(res, 200, { weights: weightEntries });
+}
+
+/**
+ * GET /api/bacteria
+ * Возвращает коллекцию бактерий пользователя; обрабатывает новые игровые часы. Требует Bearer токен.
+ */
+export async function handleGetBacteria(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    sendJson(res, 401, { error: "Требуется авторизация" });
+    return;
+  }
+
+  const login = extractLoginByToken(token);
+  if (!login) {
+    sendJson(res, 401, { error: "Сессия истекла или токен недействителен" });
+    return;
+  }
+
+  const user = findUserByLogin(login);
+  if (!user) {
+    sendJson(res, 404, { error: "Пользователь не найден" });
+    return;
+  }
+
+  const correctAnswers = user.worldTime?.correctAnswers ?? 0;
+  const bacteria = advanceBacteria(login, correctAnswers);
+
+  const response: BacteriaResponse = { bacteria };
+  sendJson(res, 200, response);
 }
 
 /** Корректирует вес примера в массиве записей: верный ответ -1, неверный +2 (максимум 10). */
