@@ -75,6 +75,8 @@ export interface WeightEntry {
 export interface BacteriaSpeciesView {
   species: string;
   count: number;
+  /** Человекочитаемое название вида; пустая строка или отсутствие поля — без названия. */
+  displayName?: string;
 }
 
 /** Ответ `GET /api/bacteria`. */

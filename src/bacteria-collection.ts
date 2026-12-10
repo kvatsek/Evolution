@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { join } from "node:path";
 import { getUserDataDir } from "./auth/csv.js";
 import type { BacteriaSpeciesView } from "./auth/types.js";
+import { getDisplayName } from "./bacteria.js";
 import {
   getReproductionIntervalHours,
   pickChildSpecies,
@@ -309,7 +310,7 @@ export function advanceBacteria(
 function toVisible(state: BacteriaState): BacteriaSpeciesView[] {
   return Object.entries(state.species)
     .filter(([, s]) => s.count > 0)
-    .map(([species, s]) => ({ species, count: s.count }))
+    .map(([species, s]) => ({ species, count: s.count, displayName: getDisplayName(species) }))
     .sort((a, b) => (a.species < b.species ? -1 : a.species > b.species ? 1 : 0));
 }
 

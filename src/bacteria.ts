@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { writeBacteriaProbabilitiesCsv } from "./bacteria-probabilities.js";
 
 /** Запись о бактерии. */
@@ -12,7 +12,95 @@ export interface BacteriaEntry {
 /** Папка с MP4-анимациями бактерий. */
 export const BACTERIA_DIR = join(process.cwd(), "gif", "bacteria");
 const BACTERIA_CSV_PATH = join(process.cwd(), "data", "bacteria.csv");
+/** Исходный JSON с названиями видов: имя `.mp4` → человекочитаемое название. */
+export const BACTERIA_NAMES_PATH = join(process.cwd(), "data", "bacteria-names.json");
 const CSV_HEADER = "id,name,uniqueness";
+
+/** Карта имени `.mp4`-файла → название бактерии. */
+type BacteriaNamesMap = Record<string, string>;
+
+/** Результат чтения JSON с названиями. */
+type BacteriaNamesReadResult =
+  | { status: "ok"; names: BacteriaNamesMap }
+  | { status: "missing"; names: BacteriaNamesMap }
+  | { status: "corrupted"; names: BacteriaNamesMap };
+
+/** Проверка «простой объект». */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** Пустой результат чтения. */
+function emptyNames(status: "missing" | "corrupted"): BacteriaNamesReadResult {
+  return { status, names: {} };
+}
+
+/** Читает JSON с названиями из конкретного пути. */
+function readBacteriaNamesAtPath(path: string): BacteriaNamesReadResult {
+  if (!existsSync(path)) return emptyNames("missing");
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  } catch (err) {
+    console.error(`[bacteria] Не удалось прочитать JSON с названиями: ${path}`, err);
+    return emptyNames("corrupted");
+  }
+
+  if (!isPlainObject(parsed)) {
+    console.error(`[bacteria] Ожидался JSON-объект с названиями: ${path}`);
+    return emptyNames("corrupted");
+  }
+
+  const names: BacteriaNamesMap = {};
+  for (const [fileName, value] of Object.entries(parsed)) {
+    names[fileName] = typeof value === "string" ? value : "";
+  }
+  return { status: "ok", names };
+}
+
+/** Возвращает карту имён `.mp4`-файлов → названия бактерий. */
+export function readBacteriaNames(): BacteriaNamesMap {
+  const result = readBacteriaNamesAtPath(BACTERIA_NAMES_PATH);
+  return result.status === "ok" ? result.names : {};
+}
+
+/** Возвращает название вида; без названия — пустая строка. */
+export function getDisplayName(species: string): string {
+  if (typeof species !== "string" || species.length === 0) return "";
+  const names = readBacteriaNames();
+  return names[`${species}.mp4`] ?? "";
+}
+
+/**
+ * Добавляет в JSON ключи для новых `.mp4` с пустым названием.
+ * Уже заполненные и пустые значения, а также лишние ключи сохраняются; повреждённый JSON не перезаписывается.
+ */
+export function syncBacteriaNamesFile(mp4FileNames: string[], outputPath: string = BACTERIA_NAMES_PATH): void {
+  const existing = readBacteriaNamesAtPath(outputPath);
+  if (existing.status === "corrupted") return;
+
+  const names: BacteriaNamesMap = { ...existing.names };
+  let changed = existing.status === "missing";
+
+  for (const fileName of mp4FileNames) {
+    if (typeof fileName !== "string" || fileName.length === 0 || !isMp4File(fileName)) continue;
+    if (!Object.prototype.hasOwnProperty.call(names, fileName)) {
+      names[fileName] = "";
+      changed = true;
+    }
+  }
+
+  if (!changed) return;
+
+  try {
+    mkdirSync(dirname(outputPath), { recursive: true });
+    writeFileSync(outputPath, JSON.stringify(names, null, 2) + "\n", "utf-8");
+  } catch (err) {
+    // Отсутствие названий не должно мешать автоматическому добавлению бактерии.
+    console.error(`[bacteria] Не удалось обновить JSON с названиями: ${outputPath}`, err);
+  }
+}
 
 /** Проверяет, что имя файла оканчивается на .mp4 (без учёта регистра). */
 export function isMp4File(fileName: string): boolean {
@@ -93,6 +181,12 @@ export function writeBacteriaCsv(bacteria: BacteriaEntry[]): void {
 export function ensureBacteriaCsv(): void {
   // scanBacteriaDirectory останавливает игру, если папки gif/bacteria/ не существует
   const bacteria = scanBacteriaDirectory();
+
+  // Для новых `.mp4` добавляем в JSON пустые названия; уже заполненные не трогаем.
+  const mp4FileNames = readdirSync(BACTERIA_DIR, { encoding: "utf-8", withFileTypes: true })
+    .filter((entry) => entry.isFile() && isMp4File(entry.name))
+    .map((entry) => entry.name);
+  syncBacteriaNamesFile(mp4FileNames);
 
   // Ошибка записи CSV не прерывает запуск игры
   try {

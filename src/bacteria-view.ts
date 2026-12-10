@@ -1,7 +1,7 @@
 /**
  * Отображение коллекции бактерий поверх фона на игровом экране.
- * Один `<video>` на вид; счётчик и подпись редкости; позиции не сохраняются;
- * существующие бактерии не перемещаются и не пересоздаются при обновлении счётчиков.
+ * Один `<video>` на вид; счётчик, название и подпись редкости; позиции не сохраняются;
+ * существующие бактерии не перемещаются и не пересоздаются при обновлении счётчиков / названий.
  */
 import type { BacteriaSpeciesView } from "./auth/types.js";
 import { getUniqueness } from "./bacteria-uniqueness.js";
@@ -28,6 +28,7 @@ const UNIQUENESS_LABELS: Record<number, string> = {
 interface RenderedBacterium {
   container: HTMLDivElement;
   badge: HTMLSpanElement;
+  name: HTMLSpanElement;
 }
 
 /** Отрисованные виды: species → элементы. */
@@ -52,19 +53,23 @@ function getBacteriaLayer(): HTMLElement | null {
  * Рисует коллекцию бактерий.
  * Виды с `count > 0`; новые виды добавляются случайно размещёнными; отсутствующие в коллекции — удаляются.
  * Виды с `count = 0` не показываются. `.bacterium-count` — количество особей, полностью без сокращений; `.bacterium-uniqueness` — подпись редкости.
- * Для существующего вида обновляется только `.bacterium-count`; `.bacterium-uniqueness` создаётся один раз.
+ * `.bacterium-name` — название вида сверху при наведении / фокусе; пустое название не мешает показу бактерии.
+ * Для существующего вида не пересоздаются `<video>`, бейджи и `.bacterium-name`; `left/top` не меняются.
  */
 export function renderBacteria(collection: BacteriaSpeciesView[]): void {
   const layer = getBacteriaLayer();
   if (!layer) return;
 
-  // Коллекция по видам: только count > 0
-  const visible = new Map<string, number>();
+  // Коллекция по видам: только count > 0; наличие названия не влияет на показ
+  const visible = new Map<string, { count: number; displayName: string }>();
   for (const item of collection ?? []) {
     if (!item || typeof item.species !== "string" || item.species.length === 0) continue;
     if (typeof item.count !== "number" || !Number.isFinite(item.count) || item.count <= 0) continue;
     if (unavailableVideo.has(item.species)) continue; // отсутствующий видеофайл — пропускаем
-    visible.set(item.species, Math.floor(item.count));
+    visible.set(item.species, {
+      count: Math.floor(item.count),
+      displayName: typeof item.displayName === "string" ? item.displayName : "",
+    });
   }
 
   // Удаляем виды, которых нет в коллекции
@@ -75,17 +80,20 @@ export function renderBacteria(collection: BacteriaSpeciesView[]): void {
     }
   }
 
-  // Добавляем новые / обновляем счётчики существующих
-  for (const [species, count] of visible) {
+  // Добавляем новые / обновляем счётчики и названия существующих
+  for (const [species, { count, displayName }] of visible) {
     let bacterium = rendered.get(species);
     if (!bacterium) {
-      bacterium = createBacterium(species);
+      bacterium = createBacterium(species, displayName);
       rendered.set(species, bacterium);
       layer.appendChild(bacterium.container);
       placeBacterium(bacterium.container);
       tryPlay(getVideo(bacterium.container));
     }
     bacterium.badge.textContent = String(count);
+    bacterium.name.textContent = displayName;
+    bacterium.container.title = displayName;
+    bacterium.container.setAttribute("aria-label", displayName || species);
   }
 }
 
@@ -121,11 +129,16 @@ function formatUniqueness(species: string): string {
   return UNIQUENESS_LABELS[uniqueness] ?? "Неизвестно";
 }
 
-/** Создаёт контейнер с видео, счётчиком и подписью редкости для вида. */
-function createBacterium(species: string): RenderedBacterium {
+/** Создаёт контейнер с видео, счётчиком, названием и подписью редкости для вида. */
+function createBacterium(species: string, displayName: string): RenderedBacterium {
   const container = document.createElement("div");
   container.className = "bacterium";
   container.dataset.species = species;
+  container.tabIndex = 0;
+
+  const nameEl = document.createElement("span");
+  nameEl.className = "bacterium-name";
+  nameEl.textContent = displayName;
 
   const video = document.createElement("video");
   video.autoplay = true;
@@ -149,6 +162,7 @@ function createBacterium(species: string): RenderedBacterium {
   uniquenessBadge.className = "bacterium-uniqueness";
   uniquenessBadge.textContent = formatUniqueness(species);
 
+  container.appendChild(nameEl);
   container.appendChild(video);
   container.appendChild(badge);
   container.appendChild(uniquenessBadge);
@@ -163,7 +177,7 @@ function createBacterium(species: string): RenderedBacterium {
   video.addEventListener("error", onMissingVideo);
   source.addEventListener("error", onMissingVideo);
 
-  return { container, badge };
+  return { container, badge, name: nameEl };
 }
 
 /** Возвращает `<video>` контейнера. */

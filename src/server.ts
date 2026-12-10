@@ -14,7 +14,7 @@ import {
   handleSubmitAnswer,
 } from "./auth/api.js";
 import { ensureUserLevelMigration } from "./auth/csv.js";
-import { BACTERIA_DIR, ensureBacteriaCsv, isMp4File } from "./bacteria.js";
+import { BACTERIA_DIR, BACTERIA_NAMES_PATH, ensureBacteriaCsv, isMp4File } from "./bacteria.js";
 
 /** Маршрутизирует API запросы к соответствующим обработчикам. */
 async function handleApiRequest(
@@ -104,6 +104,7 @@ export async function createApp(): Promise<{
 // --- Hot reload списка бактерий ---
 
 let bacteriaWatcher: FSWatcher | null = null;
+let bacteriaNamesWatcher: FSWatcher | null = null;
 let bacteriaRescanTimer: NodeJS.Timeout | null = null;
 const BACTERIA_RESCAN_DEBOUNCE_MS = 100;
 
@@ -160,6 +161,19 @@ function startBacteriaWatcher(): void {
     console.error("[bacteria] Не удалось запустить наблюдение за папкой бактерий:", err);
     scheduleBacteriaRescan();
   }
+
+  // Изменение названий также обновляет данные для отображения.
+  try {
+    bacteriaNamesWatcher = watch(BACTERIA_NAMES_PATH, { persistent: true }, () => {
+      scheduleBacteriaRescan();
+    });
+    bacteriaNamesWatcher.on("error", (err) => {
+      console.error("[bacteria] Ошибка наблюдения за JSON-файлом названий:", err);
+      scheduleBacteriaRescan();
+    });
+  } catch (err) {
+    console.error("[bacteria] Не удалось запустить наблюдение за JSON-файлом названий:", err);
+  }
 }
 
 /** Останавливает наблюдение за папкой бактерий. */
@@ -171,6 +185,10 @@ function stopBacteriaWatcher(): void {
   if (bacteriaWatcher !== null) {
     bacteriaWatcher.close();
     bacteriaWatcher = null;
+  }
+  if (bacteriaNamesWatcher !== null) {
+    bacteriaNamesWatcher.close();
+    bacteriaNamesWatcher = null;
   }
 }
 

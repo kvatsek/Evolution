@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type BacteriaEntry } from "./bacteria.js";
+import { type BacteriaEntry, syncBacteriaNamesFile } from "./bacteria.js";
 
 const TEST_BACTERIA_DIR = join(process.cwd(), "gif", "bacteria_test");
 const TEST_DATA_DIR = join(process.cwd(), "data_test");
@@ -130,6 +130,51 @@ describe("scanBacteriaDirectory", () => {
     expect(bacteria[0].uniqueness).toBe(1);
     expect(bacteria[1].uniqueness).toBe(2);
     expect(bacteria[2].uniqueness).toBe(3);
+  });
+});
+
+describe("syncBacteriaNamesFile", () => {
+  beforeEach(() => {
+    setupTestDir();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("добавляет новые `.mp4` с пустыми названиями и сохраняет заполненные / пустые / лишние ключи", () => {
+    const outputPath = join(TEST_DATA_DIR, "bacteria-names.json");
+    writeFileSync(
+      outputPath,
+      JSON.stringify({
+        "11111.mp4": "Кокус конфетус",
+        "11312.mp4": "",
+        "old1.mp4": "Старый",
+      }),
+      "utf-8",
+    );
+
+    syncBacteriaNamesFile(["11111.mp4", "11312.mp4", "new1.mp4", "readme.txt"], outputPath);
+
+    const names = JSON.parse(readFileSync(outputPath, "utf-8")) as Record<string, string>;
+    expect(names["11111.mp4"]).toBe("Кокус конфетус");
+    expect(names["11312.mp4"]).toBe("");
+    expect(names["new1.mp4"]).toBe("");
+    expect(names["old1.mp4"]).toBe("Старый");
+    expect(names["readme.txt"]).toBeUndefined();
+  });
+
+  it("создаёт JSON, если файла нет", () => {
+    const outputPath = join(TEST_DATA_DIR, "nested", "bacteria-names.json");
+    syncBacteriaNamesFile(["11111.mp4"], outputPath);
+    expect(JSON.parse(readFileSync(outputPath, "utf-8"))).toEqual({ "11111.mp4": "" });
+  });
+
+  it("не перезаписывает повреждённый JSON", () => {
+    const outputPath = join(TEST_DATA_DIR, "bacteria-names.json");
+    writeFileSync(outputPath, "{ это не json", "utf-8");
+    syncBacteriaNamesFile(["11111.mp4"], outputPath);
+    expect(readFileSync(outputPath, "utf-8")).toBe("{ это не json");
   });
 });
 

@@ -74,22 +74,52 @@ describe("renderBacteria", () => {
     expect(layerChildren()[0].querySelector(".bacterium-uniqueness")!.textContent).toBe("Неизвестно");
   });
 
-  it("счётчик обновляется; вид не пересоздаётся и не перемещается", () => {
-    renderBacteria([{ species: "11111", count: 4 }]);
+  it("показывает название сверху и пустое название не скрывает бактерию", () => {
+    renderBacteria([
+      { species: "11111", count: 1, displayName: "Кокус конфетус" },
+      { species: "11312", count: 1, displayName: "" },
+      { species: "12243", count: 1 },
+    ]);
+
+    const withName = layerChildren().find((child) => child.dataset.species === "11111")!;
+    expect(withName.querySelector(".bacterium-name")!.textContent).toBe("Кокус конфетус");
+    expect(withName.title).toBe("Кокус конфетус");
+
+    const emptyName = layerChildren().find((child) => child.dataset.species === "11312")!;
+    expect(emptyName.querySelector(".bacterium-name")!.textContent).toBe("");
+    expect(emptyName.querySelector("video")).not.toBeNull();
+
+    const missingName = layerChildren().find((child) => child.dataset.species === "12243")!;
+    expect(missingName.querySelector(".bacterium-name")!.textContent).toBe("");
+    expect(missingName.querySelector("video")).not.toBeNull();
+  });
+
+  it("название вставляется как текст, не как HTML", () => {
+    renderBacteria([{ species: "11111", count: 1, displayName: "<b>Кокус</b>" }]);
+    const nameEl = layerChildren()[0].querySelector(".bacterium-name")!;
+    expect(nameEl.textContent).toBe("<b>Кокус</b>");
+    expect(nameEl.querySelector("b")).toBeNull();
+  });
+
+  it("счётчик и название обновляются; вид не пересоздаётся и не перемещается", () => {
+    renderBacteria([{ species: "11111", count: 4, displayName: "Кокус" }]);
     const first = layerChildren()[0];
     const firstLeft = first.style.left;
     const firstTop = first.style.top;
     const videoEl = first.querySelector("video");
     const badge = first.querySelector(".bacterium-count")!;
     const uniquenessEl = first.querySelector(".bacterium-uniqueness")!;
+    const nameEl = first.querySelector(".bacterium-name")!;
     expect(badge.textContent).toBe("4");
 
-    renderBacteria([{ species: "11111", count: 5 }]);
+    renderBacteria([{ species: "11111", count: 5, displayName: "Кокус конфетус" }]);
     const second = layerChildren()[0];
     expect(layerChildren()).toHaveLength(1);
     expect(second).toBe(first); // тот же элемент
     expect(second.querySelector("video")).toBe(videoEl); // видео не пересоздано
     expect(second.querySelector(".bacterium-uniqueness")).toBe(uniquenessEl); // подпись редкости не пересоздана
+    expect(second.querySelector(".bacterium-name")).toBe(nameEl); // название не пересоздано
+    expect(second.querySelector(".bacterium-name")!.textContent).toBe("Кокус конфетус");
     expect(second.style.left).toBe(firstLeft); // не перемещается
     expect(second.style.top).toBe(firstTop);
     expect(second.querySelector(".bacterium-count")!.textContent).toBe("5");

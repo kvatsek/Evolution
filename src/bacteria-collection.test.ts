@@ -46,7 +46,7 @@ describe("до появления первой бактерии", () => {
 describe("появление первой бактерии", () => {
   it("на часе 1 появляется 11111 с count = 1", () => {
     const result = advanceBacteria(TEST_LOGIN, 10, randomSelf);
-    expect(result).toEqual([{ species: "11111", count: 1 }]);
+    expect(result).toMatchObject([{ species: "11111", count: 1 }]);
     const state = readBacteriaState(TEST_LOGIN);
     expect(state.lastProcessedHour).toBe(1);
     expect(state.species["11111"]).toEqual({ count: 1, lastReproductionHour: 1 });
@@ -224,7 +224,7 @@ describe("чтение и запись bacteria.json", () => {
 
   it("существующий пользователь с 10+ ответами получает 11111 без обратной симуляции", () => {
     const result = advanceBacteria(TEST_LOGIN, 32, randomSelf); // час 3
-    expect(result).toEqual([{ species: "11111", count: 1 }]);
+    expect(result).toMatchObject([{ species: "11111", count: 1 }]);
     const state = readBacteriaState(TEST_LOGIN);
     expect(state.lastProcessedHour).toBe(3);
     expect(state.species["11111"]).toEqual({ count: 1, lastReproductionHour: 3 });
@@ -237,7 +237,7 @@ describe("чтение и запись bacteria.json", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     writeRawState("{ это не json");
     const result = advanceBacteria(TEST_LOGIN, 10, randomSelf);
-    expect(result).toEqual([{ species: "11111", count: 1 }]);
+    expect(result).toMatchObject([{ species: "11111", count: 1 }]);
     expect(errorSpy).toHaveBeenCalled();
     expect(readBacteriaState(TEST_LOGIN).species["11111"].count).toBe(1);
     errorSpy.mockRestore();
@@ -299,7 +299,7 @@ describe("getVisibleBacteria", () => {
         },
       }),
     );
-    expect(getVisibleBacteria(TEST_LOGIN)).toEqual([
+    expect(getVisibleBacteria(TEST_LOGIN)).toMatchObject([
       { species: "11111", count: 4 },
       { species: "21211", count: 2 },
     ]);

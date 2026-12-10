@@ -685,7 +685,7 @@ describe("GET /api/bacteria", () => {
     await handleGetBacteria(req, mock.res);
     expect(mock._status).toBe(200);
     const parsed = JSON.parse(mock._data) as { bacteria: BacteriaSpeciesView[] };
-    expect(parsed.bacteria).toEqual([{ species: "11111", count: 1 }]);
+    expect(parsed.bacteria).toMatchObject([{ species: "11111", count: 1 }]);
 
     cleanupBacteriaUser(LOGIN);
   });
