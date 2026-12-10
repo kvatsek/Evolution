@@ -4,6 +4,9 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { getUniqueness } from "./bacteria-uniqueness.js";
+
+export { getUniqueness };
 
 /**
  * Интервал размножения (в игровых часах) по уникальности вида.
@@ -21,17 +24,6 @@ const PROBABILITIES_CSV_PATH = join(process.cwd(), "data", "bacteria_probabiliti
 
 /** Интервал для неизвестной уникальности: вид не размножается. */
 export const NO_REPRODUCTION_INTERVAL = Infinity;
-
-/**
- * Возвращает уникальность вида — последнюю цифру имени файла.
- * `11111` → 1; `11312` → 2; `12243` → 3. Нецифра/пустая строка → NaN.
- */
-export function getUniqueness(species: string): number {
-  if (typeof species !== "string" || species.length === 0) return NaN;
-  const lastChar = species[species.length - 1];
-  if (!/[0-9]/.test(lastChar)) return NaN;
-  return parseInt(lastChar, 10);
-}
 
 /**
  * Возвращает интервал размножения (в игровых часах) для вида.

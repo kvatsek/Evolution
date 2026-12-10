@@ -43,6 +43,37 @@ describe("renderBacteria", () => {
     }
   });
 
+  it("показывает подпись редкости по уникальности без числа", () => {
+    renderBacteria([
+      { species: "11111", count: 1 }, // уникальность 1
+      { species: "11312", count: 1 }, // уникальность 2
+      { species: "12243", count: 1 }, // уникальность 3
+      { species: "future4", count: 1 }, // уникальность 4 (будущие виды)
+      { species: "future5", count: 1 }, // уникальность 5 (будущие виды)
+    ]);
+
+    const labels = new Map<string, string | null>();
+    for (const child of layerChildren()) {
+      labels.set(child.dataset.species ?? "", child.querySelector(".bacterium-uniqueness")!.textContent);
+    }
+
+    expect(labels.get("11111")).toBe("Обычная");
+    expect(labels.get("11312")).toBe("Редкая");
+    expect(labels.get("12243")).toBe("Очень редкая");
+    expect(labels.get("future4")).toBe("Крайне редкая");
+    expect(labels.get("future5")).toBe("Уникальный экземпляр");
+
+    for (const child of layerChildren()) {
+      expect(child.querySelector(".bacterium-uniqueness")!.textContent).not.toMatch(/[0-9]/);
+      expect(child.querySelector(".bacterium-count")!.textContent).toBe("1"); // счётчик отдельно
+    }
+  });
+
+  it("неизвестная уникальность показывается безопасной подписью", () => {
+    renderBacteria([{ species: "futureX", count: 1 }]);
+    expect(layerChildren()[0].querySelector(".bacterium-uniqueness")!.textContent).toBe("Неизвестно");
+  });
+
   it("счётчик обновляется; вид не пересоздаётся и не перемещается", () => {
     renderBacteria([{ species: "11111", count: 4 }]);
     const first = layerChildren()[0];
@@ -50,6 +81,7 @@ describe("renderBacteria", () => {
     const firstTop = first.style.top;
     const videoEl = first.querySelector("video");
     const badge = first.querySelector(".bacterium-count")!;
+    const uniquenessEl = first.querySelector(".bacterium-uniqueness")!;
     expect(badge.textContent).toBe("4");
 
     renderBacteria([{ species: "11111", count: 5 }]);
@@ -57,6 +89,7 @@ describe("renderBacteria", () => {
     expect(layerChildren()).toHaveLength(1);
     expect(second).toBe(first); // тот же элемент
     expect(second.querySelector("video")).toBe(videoEl); // видео не пересоздано
+    expect(second.querySelector(".bacterium-uniqueness")).toBe(uniquenessEl); // подпись редкости не пересоздана
     expect(second.style.left).toBe(firstLeft); // не перемещается
     expect(second.style.top).toBe(firstTop);
     expect(second.querySelector(".bacterium-count")!.textContent).toBe("5");

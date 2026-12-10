@@ -1,0 +1,41 @@
+{
+  "lastProcessedHour": 25,
+  "species": {
+    "11111": {
+      "count": 20,
+      "lastReproductionHour": 25
+    },
+    "11312": {
+      "count": 5,
+      "lastReproductionHour": 25
+    },
+    "12232": {
+      "count": 9,
+      "lastReproductionHour": 24
+    },
+    "12243": {
+      "count": 6,
+      "lastReproductionHour": 25
+    },
+    "21211": {
+      "count": 17,
+      "lastReproductionHour": 25
+    },
+    "21321": {
+      "count": 11,
+      "lastReproductionHour": 25
+    },
+    "41131": {
+      "count": 13,
+      "lastReproductionHour": 25
+    },
+    "42332": {
+      "count": 3,
+      "lastReproductionHour": 25
+    },
+    "51321": {
+      "count": 12,
+      "lastReproductionHour": 25
+    }
+  }
+}

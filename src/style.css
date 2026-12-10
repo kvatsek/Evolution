@@ -374,6 +374,22 @@ button:hover {
   text-align: center;
 }
 
+.bacterium-uniqueness {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 2px 4px;
+  border-radius: 0 0 6px 6px;
+  background: rgba(0, 0, 0, 0.75);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .game,
 .login-screen,
 .game-end,
@@ -393,6 +409,10 @@ button:hover {
     font-size: 12px;
     min-width: 18px;
     padding: 1px 5px;
+  }
+  .bacterium-uniqueness {
+    font-size: 9px;
+    padding: 1px 3px;
   }
 }
 

@@ -1,9 +1,10 @@
 /**
  * Отображение коллекции бактерий поверх фона на игровом экране.
- * Один `<video>` на вид; счётчик на бейдже; позиции не сохраняются;
+ * Один `<video>` на вид; счётчик и подпись редкости; позиции не сохраняются;
  * существующие бактерии не перемещаются и не пересоздаются при обновлении счётчиков.
  */
 import type { BacteriaSpeciesView } from "./auth/types.js";
+import { getUniqueness } from "./bacteria-uniqueness.js";
 
 /** Размер одной бактерии, px. */
 const BACTERIUM_SIZE_PX = 100;
@@ -13,6 +14,15 @@ const GAME_MARGIN_PX = 16;
 const PLACEMENT_ATTEMPTS = 50;
 /** Папка с видео бактерий. */
 const BACTERIA_VIDEO_DIR = "/gif/bacteria";
+
+/** Подписи редкости по уникальности вида. */
+const UNIQUENESS_LABELS: Record<number, string> = {
+  1: "Обычная",
+  2: "Редкая",
+  3: "Очень редкая",
+  4: "Крайне редкая",
+  5: "Уникальный экземпляр",
+};
 
 /** Отрисованная бактерия. */
 interface RenderedBacterium {
@@ -41,7 +51,8 @@ function getBacteriaLayer(): HTMLElement | null {
 /**
  * Рисует коллекцию бактерий.
  * Виды с `count > 0`; новые виды добавляются случайно размещёнными; отсутствующие в коллекции — удаляются.
- * Виды с `count = 0` не показываются. Счётчики отображаются полностью.
+ * Виды с `count = 0` не показываются. `.bacterium-count` — количество особей, полностью без сокращений; `.bacterium-uniqueness` — подпись редкости.
+ * Для существующего вида обновляется только `.bacterium-count`; `.bacterium-uniqueness` создаётся один раз.
  */
 export function renderBacteria(collection: BacteriaSpeciesView[]): void {
   const layer = getBacteriaLayer();
@@ -103,7 +114,14 @@ export function hideBacteriaLayer(): void {
 
 // --- Создание и расстановка ---
 
-/** Создаёт контейнер с видео и счётчиком для вида. */
+/** Возвращает подпись редкости вида без числового значения. */
+function formatUniqueness(species: string): string {
+  const uniqueness = getUniqueness(species);
+  if (!Number.isInteger(uniqueness)) return "Неизвестно";
+  return UNIQUENESS_LABELS[uniqueness] ?? "Неизвестно";
+}
+
+/** Создаёт контейнер с видео, счётчиком и подписью редкости для вида. */
 function createBacterium(species: string): RenderedBacterium {
   const container = document.createElement("div");
   container.className = "bacterium";
@@ -127,8 +145,13 @@ function createBacterium(species: string): RenderedBacterium {
   const badge = document.createElement("span");
   badge.className = "bacterium-count";
 
+  const uniquenessBadge = document.createElement("span");
+  uniquenessBadge.className = "bacterium-uniqueness";
+  uniquenessBadge.textContent = formatUniqueness(species);
+
   container.appendChild(video);
   container.appendChild(badge);
+  container.appendChild(uniquenessBadge);
 
   // §12: если видеофайл отсутствует/не загрузился — пропустить вид + предупреждение
   const onMissingVideo = (): void => {

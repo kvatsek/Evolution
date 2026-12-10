@@ -1,13 +1,21 @@
 {
-  "lastProcessedHour": 16,
+  "lastProcessedHour": 19,
   "species": {
     "11111": {
-      "count": 11,
-      "lastReproductionHour": 16
+      "count": 13,
+      "lastReproductionHour": 19
+    },
+    "21321": {
+      "count": 1,
+      "lastReproductionHour": 19
+    },
+    "41131": {
+      "count": 2,
+      "lastReproductionHour": 19
     },
     "51321": {
-      "count": 4,
-      "lastReproductionHour": 16
+      "count": 6,
+      "lastReproductionHour": 19
     }
   }
 }
