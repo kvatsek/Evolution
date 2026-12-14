@@ -42,6 +42,15 @@ import {
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
 } from "./first-bacteria-notice.js";
+import {
+  bootstrapNewSpeciesNotice,
+  clearNewSpeciesNoticeQueue,
+  enqueueNewSpeciesNotices,
+  hideNewSpeciesNotice,
+  initNewSpeciesNotice,
+  isNewSpeciesNoticeOpen,
+  maybeShowNextNewSpeciesNotice,
+} from "./new-species-notice.js";
 import { createGameEndSummary, renderGameEndSummary } from "./game-end-summary.js";
 
 const scoreEl = document.getElementById("score")!;
@@ -109,7 +118,7 @@ async function loadWeightsForGame(): Promise<void> {
 /** Обрабатывает отправку формы: проверяет ответ и начисляет очки. */
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (isLevelUp || isFirstBacteriaNoticeOpen() || isFirstReproductionNoticeOpen()) return;
+  if (isLevelUp || isFirstBacteriaNoticeOpen() || isFirstReproductionNoticeOpen() || isNewSpeciesNoticeOpen()) return;
   hideError(errorEl);
 
   const outcome = processSubmit(inputEl.value, a, b, score, currentOperator);
@@ -146,6 +155,9 @@ formEl.addEventListener("submit", async (event) => {
     maybeShowFirstBacteriaNotice(result.bacteria);
     // После первого размножения отдельно объясняем, где показано количество
     maybeShowFirstReproductionNotice(result.bacteria);
+    // Новые виды (кроме 11111) — яркий баннер, по одному за раз
+    enqueueNewSpeciesNotices(result.bacteria);
+    maybeShowNextNewSpeciesNotice();
 
     // Обновляем уровень, если сервер вернул новый
     if (result.level !== undefined && result.level > currentLevel) {
@@ -190,6 +202,8 @@ async function endGame(): Promise<void> {
   hideBacteriaLayer();
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
+  hideNewSpeciesNotice(false);
+  clearNewSpeciesNoticeQueue();
 
   if (saveErrorEl) {
     saveErrorEl.textContent = "";
@@ -302,6 +316,8 @@ async function switchUser(): Promise<void> {
   hideBacteriaLayer();
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
+  hideNewSpeciesNotice(false);
+  clearNewSpeciesNoticeQueue();
   showLogin();
 
   const { loginInput, loginSelect } = getLoginElements();
@@ -325,11 +341,18 @@ document.addEventListener("keydown", (event) => {
   if (isFirstBacteriaNoticeOpen()) {
     event.preventDefault();
     hideFirstBacteriaNotice();
+    maybeShowNextNewSpeciesNotice();
     return;
   }
   if (isFirstReproductionNoticeOpen()) {
     event.preventDefault();
     hideFirstReproductionNotice();
+    maybeShowNextNewSpeciesNotice();
+    return;
+  }
+  if (isNewSpeciesNoticeOpen()) {
+    event.preventDefault();
+    hideNewSpeciesNotice();
     return;
   }
   if (!isGameOver) {
@@ -369,10 +392,12 @@ async function showGame(): Promise<void> {
   showBacteriaLayer();
   const bacteria = await loadBacteria();
   renderBacteria(bacteria);
+  bootstrapNewSpeciesNotice(bacteria);
   maybeShowFirstBacteriaNotice(bacteria);
   maybeShowFirstReproductionNotice(bacteria);
+  maybeShowNextNewSpeciesNotice();
 
-  if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen()) inputEl.focus();
+  if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen() && !isNewSpeciesNoticeOpen()) inputEl.focus();
 }
 
 /** Показывает экран входа и скрывает экраны игры и регистрации. */
@@ -385,6 +410,7 @@ function showLogin(): void {
   hideBacteriaLayer();
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
+  hideNewSpeciesNotice(false);
 }
 
 /** Показывает экран регистрации и скрывает экраны входа и игры. */
@@ -395,6 +421,7 @@ function showRegister(): void {
   hideBacteriaLayer();
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
+  hideNewSpeciesNotice(false);
 }
 
 /** Обрабатывает вход пользователя. */
@@ -457,7 +484,10 @@ async function handleRegisterSubmit(
 
 /** Проверяет, авторизован ли пользователь. */
 async function checkAuth(): Promise<void> {
-  initFirstBacteriaNotice();
+  initFirstBacteriaNotice(() => {
+    maybeShowNextNewSpeciesNotice();
+  });
+  initNewSpeciesNotice();
   const elements = getLoginElements();
   const {
     loginInput,

@@ -166,10 +166,18 @@ export function isFirstReproductionNoticeOpen(): boolean {
 }
 
 /** Привязывает кнопки события. Вызывать один раз при старте. */
-export function initFirstBacteriaNotice(): void {
+export function initFirstBacteriaNotice(onClose?: () => void): void {
+  const closeFirst = (): void => {
+    hideFirstBacteriaNotice();
+    onClose?.();
+  };
+  const closeReproduction = (): void => {
+    hideFirstReproductionNotice();
+    onClose?.();
+  };
   document
     .getElementById("first-bacteria-understand")
-    ?.addEventListener("click", () => hideFirstBacteriaNotice());
+    ?.addEventListener("click", closeFirst);
   document
     .getElementById("first-bacteria-confused")
     ?.addEventListener("click", showFirstBacteriaHelp);
@@ -178,10 +186,10 @@ export function initFirstBacteriaNotice(): void {
     ?.addEventListener("click", showMain);
   document
     .getElementById("first-bacteria-help-understand")
-    ?.addEventListener("click", () => hideFirstBacteriaNotice());
+    ?.addEventListener("click", closeFirst);
   document
     .getElementById("first-reproduction-understand")
-    ?.addEventListener("click", () => hideFirstReproductionNotice());
+    ?.addEventListener("click", closeReproduction);
 }
 
 /** Проверяет, открыто ли событие. */
