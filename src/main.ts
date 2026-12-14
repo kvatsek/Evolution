@@ -20,6 +20,7 @@ import {
   showLoginError,
   showRegisterError,
   loadBacteria,
+  loadBacteriaOrNull,
   submitAnswer,
 } from "./auth-client.js";
 import {
@@ -41,6 +42,7 @@ import {
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
 } from "./first-bacteria-notice.js";
+import { createGameEndSummary, renderGameEndSummary } from "./game-end-summary.js";
 
 const scoreEl = document.getElementById("score")!;
 const levelEl = document.getElementById("level")!;
@@ -53,7 +55,6 @@ const gameEndEl = document.getElementById("game-end")!;
 const levelUpEl = document.getElementById("level-up")!;
 const levelUpTextEl = document.getElementById("level-up-text")!;
 const levelUpButton = document.getElementById("level-up-button") as HTMLButtonElement;
-const finalScoreEl = document.getElementById("final-score")!;
 const saveErrorEl = document.getElementById("save-error") as HTMLElement | null;
 const userLoginEl = document.getElementById("user-login")!;
 const restartButton = document.getElementById("restart-button") as HTMLButtonElement;
@@ -74,6 +75,8 @@ let expressions: string[] = [];
 let correctStreak = 0;
 let currentLevel = 1;
 let worldTimeState = { correctAnswers: 0, totalHours: 0 };
+/** Время мира в часах на начало текущей / последней игры текущего пользователя. */
+let gameStartWorldHours = 0;
 
 /** Генерирует новый пример на сложение на основе весов. */
 async function generateProblem(): Promise<void> {
@@ -180,7 +183,7 @@ formEl.addEventListener("submit", async (event) => {
   inputEl.select();
 });
 
-/** Завершает игру: показывает экран с результатом и выводит сообщение в консоль. */
+/** Завершает игру: показывает яркий итоговый баннер и сохраняет результат. */
 async function endGame(): Promise<void> {
   if (isGameOver) return;
   isGameOver = true;
@@ -188,7 +191,12 @@ async function endGame(): Promise<void> {
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
 
-  // Сохраняем счёт и время мира на сервере
+  if (saveErrorEl) {
+    saveErrorEl.textContent = "";
+    saveErrorEl.hidden = true;
+  }
+
+  // Сохраняем счёт и время мира на сервере. `saveScore` сам обрабатывает ошибки через `onError`.
   try {
     await saveScore(score, (msg) => {
       if (saveErrorEl) {
@@ -200,8 +208,28 @@ async function endGame(): Promise<void> {
     // Ошибка уже обработана в saveScore через onError
   }
 
+  let bacteria = [] as Array<{ species: string; count: number; displayName?: string }>;
+  let bacteriaLoadFailed = false;
+  try {
+    const loadedBacteria = await loadBacteriaOrNull();
+    if (loadedBacteria === null) bacteriaLoadFailed = true;
+    else bacteria = loadedBacteria;
+  } catch {
+    bacteriaLoadFailed = true;
+  }
+
+  renderGameEndSummary(
+    gameEndEl,
+    createGameEndSummary({
+      score,
+      currentWorldHours: worldTimeState.totalHours,
+      worldHoursAtStart: gameStartWorldHours,
+      bacteria,
+      bacteriaLoadFailed,
+    }),
+  );
+
   console.log(formatGameEndMessage(score));
-  finalScoreEl.textContent = String(score);
   gameEl.hidden = true;
   formEl.hidden = true;
   errorEl.hidden = true;
@@ -214,6 +242,7 @@ function restartGame(): void {
   score = 0;
   correctStreak = 0;
   isGameOver = false;
+  gameStartWorldHours = worldTimeState.totalHours;
   updateScore(scoreEl, score);
   generateProblem();
   gameEl.hidden = false;
@@ -250,25 +279,43 @@ finishButton.addEventListener("click", endGame);
 levelUpButton.addEventListener("click", resumeGame);
 
 /** Переключает на экран входа, очищая данные текущей сессии. */
-switchUserButton.addEventListener("click", async () => {
-  // Сохраняем время мира перед сменой пользователя
-  if (worldTimeState.correctAnswers > 0) {
+async function switchUser(): Promise<void> {
+  // После `endGame` результат уже сохранён; не вызываем `saveScore` второй раз.
+  if (!isGameOver && worldTimeState.correctAnswers > 0) {
     try {
       await saveScore(0, undefined, worldTimeState.correctAnswers);
     } catch {
-      // Игнорируем ошибки сохранения при смене пользователя
+      // `saveScore` сам обрабатывает ошибки сохранения
     }
   }
+
   score = 0;
+  correctStreak = 0;
   isGameOver = false;
+  isLevelUp = false;
+  gameStartWorldHours = 0;
   worldTimeState = { correctAnswers: 0, totalHours: 0 };
   localStorage.removeItem("authToken");
   localStorage.removeItem("authLogin");
+  localStorage.removeItem("authLevel"); // `showGame` выставит уровень заново
   clearBacteria();   // смена пользователя — очистить коллекцию
   hideBacteriaLayer();
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
   showLogin();
+
+  const { loginInput, loginSelect } = getLoginElements();
+  if (loginInput && loginSelect) {
+    try {
+      await populateUserSelect(loginInput, loginSelect);
+    } catch {
+      // Если список пользователей не загрузился, всё равно показываем вход
+    }
+  }
+}
+
+switchUserButton.addEventListener("click", () => {
+  void switchUser();
 });
 
 /** Завершает игру при нажатии клавиши Escape. */
@@ -299,6 +346,10 @@ window.addEventListener("beforeunload", () => {
 
 /** Показывает экран игры и скрывает экраны входа и регистрации. */
 async function showGame(): Promise<void> {
+  score = 0;
+  correctStreak = 0;
+  isGameOver = false;
+  gameStartWorldHours = worldTimeState.totalHours;
   gameEl.hidden = false;
   loginScreen.hidden = true;
   registerScreen.hidden = true;

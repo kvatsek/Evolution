@@ -7,6 +7,7 @@ import {
   loadUsers,
   loadWeights,
   loadBacteria,
+  loadBacteriaOrNull,
   submitAnswer,
   getLoginElements,
   showLoginError,
@@ -597,6 +598,38 @@ describe("loadBacteria", () => {
     vi.stubGlobal("fetch", mockFetch);
 
     expect(await loadBacteria()).toEqual([]);
+  });
+});
+
+describe("loadBacteriaOrNull", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("[] — пустая коллекция; null — ошибка; null — нет токена", async () => {
+    localStorage.setItem("authToken", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ bacteria: [] }) }));
+    expect(await loadBacteriaOrNull()).toEqual([]);
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) }));
+    expect(await loadBacteriaOrNull()).toBeNull();
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("network")));
+    expect(await loadBacteriaOrNull()).toBeNull();
+  });
+
+  it("без токена возвращает null и не отправляет запрос", async () => {
+    const mockFetch = vi.fn();
+    vi.stubGlobal("fetch", mockFetch);
+    expect(await loadBacteriaOrNull()).toBeNull();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("неверная форма ответа — null, не пустая коллекция", async () => {
+    localStorage.setItem("authToken", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
+    expect(await loadBacteriaOrNull()).toBeNull();
   });
 });
 

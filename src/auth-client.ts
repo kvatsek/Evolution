@@ -212,17 +212,22 @@ export async function submitAnswer(
   }
 }
 
+/** Загружает личную коллекцию; `null` означает ошибку загрузки, `[]` — пустую коллекцию. */
+export async function loadBacteriaOrNull(): Promise<BacteriaSpeciesView[] | null> {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const data = await apiGet<{ bacteria?: BacteriaSpeciesView[] }>("/api/bacteria");
+    return Array.isArray(data.bacteria) ? data.bacteria : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Загружает коллекцию бактерий текущего пользователя.
  * Если токена нет или запрос не удался — пустой массив. */
 export async function loadBacteria(): Promise<BacteriaSpeciesView[]> {
-  const token = getToken();
-  if (!token) return [];
-  try {
-    const data = await apiGet<{ bacteria?: BacteriaSpeciesView[] }>("/api/bacteria");
-    return Array.isArray(data.bacteria) ? data.bacteria : [];
-  } catch {
-    return [];
-  }
+  return (await loadBacteriaOrNull()) ?? [];
 }
 
 /** Получает DOM-элементы экрана входа. */

@@ -158,15 +158,48 @@
       </section>
     </div>
 
-    <div class="game-end" id="game-end" hidden>
-      <h1>Игра завершена</h1>
-      <p class="final-score">Ваш счёт: <span id="final-score">0</span></p>
-      <p class="error" id="save-error" hidden></p>
-      <div class="game-end-buttons">
-        <button id="restart-button">Начать заново</button>
-        <button id="switch-user-button">Сменить пользователя</button>
+    <section class="game-end" id="game-end" hidden aria-labelledby="game-end-title">
+      <h1 id="game-end-title">🎉 Игра завершена!</h1>
+
+      <div class="game-end-stats">
+        <div class="game-end-stat">
+          <span>Время мира сейчас</span>
+          <strong id="game-end-world-time">0 часов</strong>
+        </div>
+        <div class="game-end-stat">
+          <span>Продвинулось за игру</span>
+          <strong id="game-end-world-progress">0 часов</strong>
+        </div>
+        <div class="game-end-stat">
+          <span>Решено примеров</span>
+          <strong id="final-score">0</strong>
+        </div>
+        <div class="game-end-stat">
+          <span>Всего бактерий</span>
+          <strong id="game-end-bacteria-total">0</strong>
+        </div>
+        <div class="game-end-stat">
+          <span>Количество видов</span>
+          <strong id="game-end-species-count">0</strong>
+        </div>
       </div>
-    </div>
+
+      <h2>🦠 Бактерии по видам</h2>
+      <ul class="game-end-bacteria" id="game-end-bacteria-list"></ul>
+      <p id="game-end-bacteria-empty">Бактерий пока нет</p>
+      <p id="game-end-bacteria-error" hidden>Не удалось загрузить бактерий</p>
+
+      <p class="game-end-message" id="game-end-message">
+        Скорее возвращайся, эволюция не должна останавливаться!
+      </p>
+
+      <p class="error" id="save-error" hidden></p>
+
+      <div class="game-end-buttons">
+        <button id="restart-button" type="button">Вернуться сейчас</button>
+        <button id="switch-user-button" type="button">До встречи!</button>
+      </div>
+    </section>
 
     <div class="level-up" id="level-up" hidden>
       <h1>Уровень пройден!</h1>
