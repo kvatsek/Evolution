@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("renderBacteria", () => {
-  it("создаётся один <video> на вид", () => {
+  it("создаётся один визуальный элемент на вид (WebP с fallback на video)", () => {
     renderBacteria([
       { species: "11111", count: 4 },
       { species: "21211", count: 1 },
@@ -34,12 +34,10 @@ describe("renderBacteria", () => {
     expect(children).toHaveLength(3);
     expect(children.map((c) => c.dataset.species).sort()).toEqual(["11111", "11312", "21211"]);
     for (const child of children) {
-      expect(child.querySelectorAll("video")).toHaveLength(1);
-      const video = child.querySelector("video")!;
-      expect(video.autoplay).toBe(true);
-      expect(video.muted).toBe(true);
-      expect(video.loop).toBe(true);
-      expect(video.querySelector("source")?.src.endsWith(`/gif/bacteria/${child.dataset.species}.mp4`)).toBe(true);
+      expect(child.querySelectorAll(".bacterium-media")).toHaveLength(1);
+      const img = child.querySelector("img.bacterium-media") as HTMLImageElement | null;
+      expect(img).not.toBeNull();
+      expect(img!.src.endsWith(`/gif/bacteria/${child.dataset.species}.webp`)).toBe(true);
     }
   });
 
@@ -87,11 +85,11 @@ describe("renderBacteria", () => {
 
     const emptyName = layerChildren().find((child) => child.dataset.species === "11312")!;
     expect(emptyName.querySelector(".bacterium-name")!.textContent).toBe("");
-    expect(emptyName.querySelector("video")).not.toBeNull();
+    expect(emptyName.querySelector(".bacterium-media")).not.toBeNull();
 
     const missingName = layerChildren().find((child) => child.dataset.species === "12243")!;
     expect(missingName.querySelector(".bacterium-name")!.textContent).toBe("");
-    expect(missingName.querySelector("video")).not.toBeNull();
+    expect(missingName.querySelector(".bacterium-media")).not.toBeNull();
   });
 
   it("название вставляется как текст, не как HTML", () => {
@@ -106,7 +104,7 @@ describe("renderBacteria", () => {
     const first = layerChildren()[0];
     const firstLeft = first.style.left;
     const firstTop = first.style.top;
-    const videoEl = first.querySelector("video");
+    const mediaEl = first.querySelector(".bacterium-media");
     const badge = first.querySelector(".bacterium-count")!;
     const uniquenessEl = first.querySelector(".bacterium-uniqueness")!;
     const nameEl = first.querySelector(".bacterium-name")!;
@@ -116,7 +114,7 @@ describe("renderBacteria", () => {
     const second = layerChildren()[0];
     expect(layerChildren()).toHaveLength(1);
     expect(second).toBe(first); // тот же элемент
-    expect(second.querySelector("video")).toBe(videoEl); // видео не пересоздано
+    expect(second.querySelector(".bacterium-media")).toBe(mediaEl); // визуал не пересоздан
     expect(second.querySelector(".bacterium-uniqueness")).toBe(uniquenessEl); // подпись редкости не пересоздана
     expect(second.querySelector(".bacterium-name")).toBe(nameEl); // название не пересоздано
     expect(second.querySelector(".bacterium-name")!.textContent).toBe("Кокус конфетус");
@@ -162,8 +160,8 @@ describe("renderBacteria", () => {
     expect(top).toBeGreaterThanOrEqual(0);
     const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
     const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
-    if (viewportWidth > 100) expect(left).toBeLessThanOrEqual(viewportWidth - 100);
-    if (viewportHeight > 100) expect(top).toBeLessThanOrEqual(viewportHeight - 100);
+    if (viewportWidth > 160) expect(left).toBeLessThanOrEqual(viewportWidth - 160);
+    if (viewportHeight > 90) expect(top).toBeLessThanOrEqual(viewportHeight - 90);
   });
 
   it("новые бактерии не пересекают таймер `#world-time`, если свободное место есть", () => {
@@ -190,28 +188,43 @@ describe("renderBacteria", () => {
     window.innerWidth = 800;
     window.innerHeight = 600;
 
+    // applyMotion() consumes 6 Math.random() calls; placement consumes 2 per attempt.
     let randomCall = 0;
-    vi.spyOn(Math, "random").mockImplementation(() => (randomCall++ < 2 ? 0 : 0.8));
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      const i = randomCall++;
+      // Motion params (6 calls): keep deterministic.
+      if (i < 6) return 0.5;
+      // First placement attempt: (0,0) -> overlaps #world-time.
+      if (i < 8) return 0;
+      // Second placement attempt: accepted.
+      return 0.8;
+    });
 
     renderBacteria([{ species: "11111", count: 1 }]);
     const child = layerChildren()[0];
     const left = parseFloat(child.style.left);
     const top = parseFloat(child.style.top);
-    const size = 100;
+    const sizeW = 160;
+    const sizeH = 90;
 
     const overlapsWorldTime =
-      !(left + size <= 0 || 300 <= left || top + size <= 0 || 120 <= top);
+      !(left + sizeW <= 0 || 300 <= left || top + sizeH <= 0 || 120 <= top);
     expect(overlapsWorldTime).toBe(false);
-    expect(randomCall).toBe(4); // первая позиция внутри времени отклонена, вторая — принята
+    expect(randomCall).toBe(10); // 6 (motion) + 2 (rejected) + 2 (accepted)
   });
 
-  it("отсутствующий видеофайл: пропускаем + предупреждение", () => {
+  it("отсутствующий WebP: fallback на MP4; если и MP4 нет — пропускаем + предупреждение", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     renderBacteria([{ species: "no-such-species1", count: 1 }]);
     const child = layerChildren()[0];
     expect(child).toBeDefined();
-    const video = child.querySelector("video")!;
-    video.dispatchEvent(new Event("error"));
+    const img = child.querySelector("img.bacterium-media")!;
+    img.dispatchEvent(new Event("error")); // webp missing -> fallback to mp4
+
+    const video = child.querySelector("video.bacterium-media") as HTMLVideoElement | null;
+    expect(video).not.toBeNull();
+    expect(video!.querySelector("source")?.src.endsWith("/gif/bacteria/no-such-species1.mp4")).toBe(true);
+    video!.dispatchEvent(new Event("error")); // mp4 missing too
     expect(layerChildren()).toHaveLength(0);
     expect(warnSpy).toHaveBeenCalled();
   });

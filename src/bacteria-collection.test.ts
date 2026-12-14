@@ -11,7 +11,7 @@ import {
   writeBacteriaState,
   type BacteriaState,
 } from "./bacteria-collection";
-import { pickChildFromProbabilities, readBacteriaProbabilities } from "./bacteria-probabilities";
+import { readBacteriaProbabilities } from "./bacteria-probabilities";
 
 const TEST_LOGIN = `__bacteria_collection_test__${process.pid}`;
 

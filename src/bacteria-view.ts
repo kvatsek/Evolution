@@ -6,13 +6,17 @@
 import type { BacteriaSpeciesView } from "./auth/types.js";
 import { getUniqueness } from "./bacteria-uniqueness.js";
 
-/** Размер одной бактерии, px. */
-const BACTERIUM_SIZE_PX = 100;
+/** Размер одной бактерии (формат видео 16:9), px. */
+const BACTERIUM_WIDTH_PX = 160;
+const BACTERIUM_HEIGHT_PX = 90;
+/** Мобильный размер бактерии, px. */
+const BACTERIUM_WIDTH_MOBILE_PX = 120;
+const BACTERIUM_HEIGHT_MOBILE_PX = 68;
 /** Отступ вокруг игровой карточки, px. */
 const GAME_MARGIN_PX = 16;
 /** Сколько попыток найти свободное место. */
 const PLACEMENT_ATTEMPTS = 50;
-/** Папка с видео бактерий. */
+/** Папка с ассетами бактерий. */
 const BACTERIA_VIDEO_DIR = "/gif/bacteria";
 
 /** Подписи редкости по уникальности вида. */
@@ -87,6 +91,7 @@ export function renderBacteria(collection: BacteriaSpeciesView[]): void {
       bacterium = createBacterium(species, displayName);
       rendered.set(species, bacterium);
       layer.appendChild(bacterium.container);
+      applyMotion(bacterium.container);
       placeBacterium(bacterium.container);
       tryPlay(getVideo(bacterium.container));
     }
@@ -129,7 +134,9 @@ function formatUniqueness(species: string): string {
   return UNIQUENESS_LABELS[uniqueness] ?? "Неизвестно";
 }
 
-/** Создаёт контейнер с видео, счётчиком, названием и подписью редкости для вида. */
+/** Создаёт контейнер с визуалом бактерии, счётчиком, названием и подписью редкости.
+ * Фаза 2: prefer прозрачный WebP (alpha), fallback на MP4 video.
+ */
 function createBacterium(species: string, displayName: string): RenderedBacterium {
   const container = document.createElement("div");
   container.className = "bacterium";
@@ -140,20 +147,13 @@ function createBacterium(species: string, displayName: string): RenderedBacteriu
   nameEl.className = "bacterium-name";
   nameEl.textContent = displayName;
 
-  const video = document.createElement("video");
-  video.autoplay = true;
-  video.muted = true;
-  video.loop = true;
-  video.playsInline = true;
-  video.setAttribute("autoplay", "");
-  video.setAttribute("muted", "");
-  video.setAttribute("loop", "");
-  video.setAttribute("playsinline", "");
-
-  const source = document.createElement("source");
-  source.src = `${BACTERIA_VIDEO_DIR}/${species}.mp4`;
-  source.type = "video/mp4";
-  video.appendChild(source);
+  const media = document.createElement("img");
+  media.className = "bacterium-media";
+  media.src = `${BACTERIA_VIDEO_DIR}/${species}.webp`;
+  media.alt = "";
+  media.decoding = "async";
+  media.loading = "eager";
+  media.draggable = false;
 
   const badge = document.createElement("span");
   badge.className = "bacterium-count";
@@ -163,19 +163,46 @@ function createBacterium(species: string, displayName: string): RenderedBacteriu
   uniquenessBadge.textContent = formatUniqueness(species);
 
   container.appendChild(nameEl);
-  container.appendChild(video);
+  container.appendChild(media);
   container.appendChild(badge);
   container.appendChild(uniquenessBadge);
 
-  // §12: если видеофайл отсутствует/не загрузился — пропустить вид + предупреждение
-  const onMissingVideo = (): void => {
+  const markMissing = (): void => {
     console.warn(`[bacteria] Видео вида отсутствует, пропускаем: ${species}`);
     container.remove();
     rendered.delete(species);
     unavailableVideo.add(species);
   };
-  video.addEventListener("error", onMissingVideo);
-  source.addEventListener("error", onMissingVideo);
+
+  // Fallback: если прозрачный WebP отсутствует, пробуем исходный MP4.
+  media.addEventListener("error", () => {
+    if (container.dataset.mediaFallback === "mp4") return;
+    container.dataset.mediaFallback = "mp4";
+    media.remove();
+
+    const video = document.createElement("video");
+    video.className = "bacterium-media";
+    video.autoplay = true;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.setAttribute("autoplay", "");
+    video.setAttribute("muted", "");
+    video.setAttribute("loop", "");
+    video.setAttribute("playsinline", "");
+
+    const source = document.createElement("source");
+    source.src = `${BACTERIA_VIDEO_DIR}/${species}.mp4`;
+    source.type = "video/mp4";
+    video.appendChild(source);
+
+    const onMissingVideo = (): void => markMissing();
+    video.addEventListener("error", onMissingVideo);
+    source.addEventListener("error", onMissingVideo);
+
+    container.insertBefore(video, badge);
+    tryPlay(video);
+  }, { once: true });
 
   return { container, badge, name: nameEl };
 }
@@ -198,6 +225,31 @@ function tryPlay(video: HTMLVideoElement | null): void {
   }
 }
 
+/** Возвращает размер бактерии с учётом текущего viewport. */
+function getBacteriumSize(): { width: number; height: number } {
+  const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
+  if (viewportWidth > 0 && viewportWidth <= 768) {
+    return { width: BACTERIUM_WIDTH_MOBILE_PX, height: BACTERIUM_HEIGHT_MOBILE_PX };
+  }
+  return { width: BACTERIUM_WIDTH_PX, height: BACTERIUM_HEIGHT_PX };
+}
+
+/** Задаёт случайные параметры покачивания/дрейфа для живого вида. */
+function applyMotion(container: HTMLDivElement): void {
+  const driftX = (Math.random() * 18 - 9).toFixed(1);
+  const driftY = (Math.random() * 14 - 7).toFixed(1);
+  const bobY = (2 + Math.random() * 5).toFixed(1);
+  const rot = (Math.random() * 4 - 2).toFixed(2);
+  const duration = (7 + Math.random() * 7).toFixed(2);
+  const delay = (-Math.random() * 8).toFixed(2);
+  container.style.setProperty("--drift-x", `${driftX}px`);
+  container.style.setProperty("--drift-y", `${driftY}px`);
+  container.style.setProperty("--bob-y", `${bobY}px`);
+  container.style.setProperty("--drift-rot", `${rot}deg`);
+  container.style.setProperty("--drift-duration", `${duration}s`);
+  container.style.setProperty("--drift-delay", `${delay}s`);
+}
+
 /**
  * Размещает контейнер в случайном свободном месте viewport.
  * Не пересекать `.game`, `#world-time`, по возможности — другие бактерии.
@@ -206,7 +258,7 @@ function placeBacterium(container: HTMLDivElement): void {
   const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 0;
   const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 0;
 
-  const size = BACTERIUM_SIZE_PX;
+  const { width: sizeWidth, height: sizeHeight } = getBacteriumSize();
   const blocked: Rect[] = [];
 
   // Не пересекать игровую карточку `.game` с отступом
@@ -234,7 +286,7 @@ function placeBacterium(container: HTMLDivElement): void {
     if (rect) blocked.push(rect);
   }
 
-  const position = findRandomPosition(size, blocked, viewportWidth, viewportHeight);
+  const position = findRandomPosition({ width: sizeWidth, height: sizeHeight }, blocked, viewportWidth, viewportHeight);
   container.style.left = `${position.left}px`;
   container.style.top = `${position.top}px`;
 }
@@ -249,7 +301,8 @@ function readContainerRect(container: HTMLDivElement): Rect | null {
   const left = parseFloat(container.style.left);
   const top = parseFloat(container.style.top);
   if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
-  return { left, top, width: BACTERIUM_SIZE_PX, height: BACTERIUM_SIZE_PX };
+  const { width, height } = getBacteriumSize();
+  return { left, top, width, height };
 }
 
 /** Расширяет прямоугольник на `margin` со всех сторон. */
@@ -274,13 +327,13 @@ function rectsOverlap(a: Rect, b: Rect): boolean {
 
 /** Ищет случайное непересекающееся место; если свободного места нет — возвращает любое. */
 function findRandomPosition(
-  size: number,
+  size: { width: number; height: number },
   blocked: Rect[],
   viewportWidth: number,
   viewportHeight: number,
 ): { left: number; top: number } {
-  const maxLeft = Math.max(0, viewportWidth - size);
-  const maxTop = Math.max(0, viewportHeight - size);
+  const maxLeft = Math.max(0, viewportWidth - size.width);
+  const maxTop = Math.max(0, viewportHeight - size.height);
 
   const randomPosition = (): { left: number; top: number } => ({
     left: Math.random() * maxLeft,
@@ -289,7 +342,7 @@ function findRandomPosition(
 
   for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt++) {
     const position = randomPosition();
-    const candidate: Rect = { left: position.left, top: position.top, width: size, height: size };
+    const candidate: Rect = { left: position.left, top: position.top, width: size.width, height: size.height };
     const hitsBlocked = blocked.some((rect) => rectsOverlap(candidate, rect));
     if (!hitsBlocked) return position;
   }

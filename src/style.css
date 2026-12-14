@@ -36,7 +36,22 @@
   width: 100vw;
   height: 100vh;
   object-fit: cover;
+  z-index: -2;
+  filter: saturate(0.9) brightness(0.88) contrast(1.05) hue-rotate(-6deg);
+  transform: scale(1.02);
+}
+
+#scene-overlay {
+  position: fixed;
+  inset: 0;
   z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 15%, rgba(170, 235, 255, 0.22), rgba(170, 235, 255, 0) 70%),
+    radial-gradient(ellipse 45% 35% at 20% 70%, rgba(40, 180, 170, 0.12), rgba(40, 180, 170, 0) 75%),
+    radial-gradient(ellipse 35% 30% at 80% 75%, rgba(90, 220, 200, 0.1), rgba(90, 220, 200, 0) 75%),
+    linear-gradient(180deg, rgba(8, 40, 80, 0.18) 0%, rgba(0, 40, 70, 0.08) 35%, rgba(0, 20, 45, 0.28) 100%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, rgba(0, 0, 0, 0) 45%, rgba(0, 18, 35, 0.35) 100%);
 }
 
 body {
@@ -69,10 +84,12 @@ body {
 
 .login-screen,
 #register-screen {
-  background: #fff;
+  background: rgba(248, 252, 255, 0.9);
   padding: 3rem 3.5rem;
   border-radius: 20px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 10px 40px rgba(0, 20, 45, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   text-align: center;
   min-width: 420px;
 }
@@ -163,10 +180,12 @@ body {
 }
 
 .game {
-  background: #fff;
+  background: rgba(248, 252, 255, 0.9);
   padding: 3rem 4rem;
   border-radius: 20px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 10px 40px rgba(0, 20, 45, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   text-align: center;
   min-width: 500px;
   max-width: 600px;
@@ -538,29 +557,70 @@ button:hover {
 
 .bacterium {
   position: absolute;
-  width: 100px;
-  height: 100px;
+  width: 160px;
+  aspect-ratio: 16 / 9;
   pointer-events: auto;
-  transform: scale(1);
   transform-origin: center;
-  transition: transform 180ms ease;
+  --drift-x: 0px;
+  --drift-y: 0px;
+  --bob-y: 4px;
+  --drift-rot: 0deg;
+  --drift-duration: 10s;
+  --drift-delay: 0s;
+  scale: 1;
+  transition: scale 220ms ease, filter 220ms ease;
+  animation: bacterium-drift var(--drift-duration) ease-in-out var(--drift-delay) infinite;
+  filter: drop-shadow(0 8px 14px rgba(0, 25, 45, 0.35)) saturate(0.92) brightness(0.98);
+  isolation: isolate;
 }
 
 .bacterium:hover,
 .bacterium:focus-within {
-  transform: scale(1.5);
+  scale: 1.35;
   z-index: 50;
+  filter: drop-shadow(0 10px 20px rgba(0, 30, 55, 0.42)) saturate(1) brightness(1.02);
 }
 
 .bacterium:focus-visible {
-  outline: 3px solid #ffd33d;
+  outline: 3px solid #7de7ff;
   outline-offset: 4px;
 }
 
-.bacterium video {
+.bacterium .bacterium-media {
   width: 100%;
   height: 100%;
+  display: block;
   object-fit: contain;
+  border-radius: 14px;
+}
+
+/* Прозрачный WebP (основной формат) — без маски, чтобы не резать реальную альфу. */
+.bacterium img.bacterium-media {
+  background: transparent;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* MP4 fallback (без альфы) — мягкая маска как временный компромисс. */
+.bacterium video.bacterium-media {
+  background: radial-gradient(ellipse at center, rgba(20, 70, 90, 0.18) 0%, rgba(10, 35, 55, 0.08) 55%, rgba(0, 0, 0, 0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.75) 74%, transparent 100%);
+  mask-image: radial-gradient(ellipse 92% 88% at 50% 50%, #000 62%, rgba(0, 0, 0, 0.75) 74%, transparent 100%);
+}
+
+@keyframes bacterium-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(calc(var(--drift-x) * 0.45), calc(var(--bob-y) * -1), 0) rotate(calc(var(--drift-rot) * -0.6));
+  }
+  50% {
+    transform: translate3d(var(--drift-x), var(--drift-y), 0) rotate(var(--drift-rot));
+  }
+  75% {
+    transform: translate3d(calc(var(--drift-x) * -0.25), var(--bob-y), 0) rotate(calc(var(--drift-rot) * 0.4));
+  }
 }
 
 .bacterium-name {
@@ -573,7 +633,7 @@ button:hover {
   margin: 0;
   padding: 3px 5px;
   border-radius: 8px 8px 0 0;
-  background: #ff4d8d;
+  background: rgba(255, 77, 141, 0.94);
   color: #fff;
   font-family: "Bad Script", "Comic Sans MS", cursive;
   font-size: 13px;
@@ -598,16 +658,19 @@ button:hover {
 
 .bacterium-count {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: 2px;
+  right: 2px;
   min-width: 22px;
   padding: 2px 6px;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(6, 28, 48, 0.78);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
   text-align: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
 }
 
 .bacterium-uniqueness {
@@ -615,15 +678,24 @@ button:hover {
   right: 0;
   bottom: 0;
   left: 0;
+  z-index: 4;
+  display: none;
   padding: 2px 4px;
-  border-radius: 0 0 6px 6px;
-  background: #ffd33d;
+  border-radius: 0 0 10px 10px;
+  background: rgba(255, 211, 61, 0.92);
   color: #24304a;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
   overflow-wrap: anywhere;
+  box-shadow: 0 -1px 6px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.bacterium:hover .bacterium-uniqueness:not(:empty),
+.bacterium:focus-within .bacterium-uniqueness:not(:empty) {
+  display: block;
 }
 
 .game,
@@ -638,8 +710,7 @@ button:hover {
 
 @media (max-width: 768px) {
   .bacterium {
-    width: 72px;
-    height: 72px;
+    width: 120px;
   }
   .bacterium-count {
     font-size: 12px;
@@ -653,6 +724,13 @@ button:hover {
   .bacterium-uniqueness {
     font-size: 9px;
     padding: 1px 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bacterium {
+    animation: none;
+    transition: none;
   }
 }
 
