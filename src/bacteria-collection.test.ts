@@ -11,6 +11,7 @@ import {
   writeBacteriaState,
   type BacteriaState,
 } from "./bacteria-collection";
+import { pickChildFromProbabilities, readBacteriaProbabilities } from "./bacteria-probabilities";
 
 const TEST_LOGIN = `__bacteria_collection_test__${process.pid}`;
 
@@ -33,6 +34,27 @@ afterEach(() => resetUserDir());
 
 // `random`, выбирающий самого родителя где возможно (детерминированные тесты таймеров)
 const randomSelf = (): number => 0;
+
+/** Выбирает `random()`, который даст нужного ребёнка по текущей таблице вероятностей. */
+function randomForChild(parent: string, wantedChild: string): () => number {
+  const table = readBacteriaProbabilities();
+  const row = table.get(parent);
+  if (!row) return randomSelf;
+
+  let total = 0;
+  for (const probability of row.values()) {
+    if (probability > 0 && Number.isFinite(probability)) total += probability;
+  }
+  if (total <= 0) return randomSelf;
+
+  let cumulative = 0;
+  for (const [child, probability] of row) {
+    if (!(probability > 0) || !Number.isFinite(probability)) continue;
+    if (child === wantedChild) return () => Math.min(0.999999999, (cumulative + probability / 2) / total);
+    cumulative += probability;
+  }
+  return randomSelf;
+}
 
 describe("до появления первой бактерии", () => {
   it("до 10 правильных ответов коллекция пустая", () => {
@@ -93,7 +115,7 @@ describe("интервалы и таймеры", () => {
         },
       } satisfies BacteriaState),
     );
-    advanceBacteria(TEST_LOGIN, 60, randomSelf); // час 6
+    advanceBacteria(TEST_LOGIN, 60, randomForChild("12243", "12243")); // час 6; тот же вид
     const state = readBacteriaState(TEST_LOGIN);
     expect(state.species["12243"].lastReproductionHour).toBe(6);
     expect(state.species["12243"].count).toBe(2);
@@ -126,31 +148,34 @@ describe("интервалы и таймеры", () => {
 
 describe("результат размножения", () => {
   it("рождение того же вида увеличивает count", () => {
-    // 12243 всегда рождает себя
+    // выбираем ребёнка = родителю по текущей таблице вероятностей
     writeRawState(
       JSON.stringify({
         lastProcessedHour: 1,
         species: { "12243": { count: 1, lastReproductionHour: 0 } },
       } satisfies BacteriaState),
     );
-    advanceBacteria(TEST_LOGIN, 40, randomSelf); // час 4; 12243 интервал 4
+    advanceBacteria(TEST_LOGIN, 40, randomForChild("12243", "12243")); // час 4; 12243 интервал 4
     const state = readBacteriaState(TEST_LOGIN);
     expect(state.species["12243"].count).toBe(2);
   });
 
   it("рождение нового вида добавляет его с count = 1 и lastReproductionHour = текущий час", () => {
-    // 12243 рождает только себя; берём 11312? Вместо поиска сценария — проверяем через injected random + известную строку.
-    // 11111 с random, указывающим на ребёнка 11312
+    // Выбираем реального ребёнка != родителю по текущей таблице вероятностей.
+    const table = readBacteriaProbabilities();
+    const row = table.get("11111");
+    const child = [...(row?.entries() ?? [])].find(([name, p]) => name !== "11111" && p > 0)?.[0];
+    expect(child).toBeDefined();
+
     writeRawState(
       JSON.stringify({
         lastProcessedHour: 1,
         species: { "11111": { count: 1, lastReproductionHour: 1 } },
       } satisfies BacteriaState),
     );
-    // total=99.99; random=0.71 → ребёнок 11312
-    advanceBacteria(TEST_LOGIN, 20, () => 0.71); // час 2
+    advanceBacteria(TEST_LOGIN, 20, randomForChild("11111", child!)); // час 2
     const state = readBacteriaState(TEST_LOGIN);
-    expect(state.species["11312"]).toEqual({ count: 1, lastReproductionHour: 2 });
+    expect(state.species[child!]).toEqual({ count: 1, lastReproductionHour: 2 });
     expect(state.species["11111"].count).toBe(1); // родитель не получил ребёнка
     expect(state.species["11111"].lastReproductionHour).toBe(2); // таймер родителя обновлён
   });

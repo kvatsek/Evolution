@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   NO_REPRODUCTION_INTERVAL,
   REPRODUCTION_INTERVAL_HOURS,
+  buildBacteriaProbabilities,
   getReproductionIntervalHours,
   getUniqueness,
   parseBacteriaProbabilities,
@@ -79,20 +80,36 @@ describe("parseBacteriaProbabilities", () => {
 });
 
 describe("readBacteriaProbabilities", () => {
-  it("читает data/bacteria_probabilities.csv", () => {
+  it("читает data/bacteria_probabilities.csv (согласован с текущим набором видов)", () => {
     const table = readBacteriaProbabilities();
-    expect(table.size).toBe(10);
-    const row = table.get("11111");
-    expect(row).toBeDefined();
-    expect(row?.get("11111")).toBe(70);
-    expect(row?.get("11312")).toBeCloseTo(7 / 3, 1); // 7% между тремя видами U2
-    expect(row?.get("12243")).toBeCloseTo(1.5, 1); // 3% между двумя видами U3
-    expect(row?.get("42332")).toBeCloseTo(7 / 3, 1);
-    expect(row?.get("12243")).not.toBe(undefined);
+    const species = [...table.keys()].sort();
+
+    // CSV может пересчитываться при добавлении новых .mp4-видов, поэтому проверяем инварианты.
+    expect(species.length).toBeGreaterThan(0);
+    expect(species).toContain("11111");
     expect(table.has("parent")).toBe(false);
-    // нулевые вероятности присутствуют
-    expect(table.get("11312")?.get("11111")).toBe(0);
-    expect(table.get("12243")?.get("11111")).toBe(0);
+
+    const expected = buildBacteriaProbabilities(species);
+    expect([...expected.keys()].sort()).toEqual(species);
+
+    for (const parent of species) {
+      const row = table.get(parent);
+      const expectedRow = expected.get(parent);
+      expect(row, parent).toBeDefined();
+      expect(expectedRow, parent).toBeDefined();
+      expect([...row!.keys()].sort()).toEqual(species);
+
+      let sum = 0;
+      for (const child of species) {
+        const value = row!.get(child) ?? 0;
+        expect(value, `${parent}->${child}`).toBeCloseTo(expectedRow!.get(child) ?? 0, 2);
+        sum += value;
+      }
+      expect(sum, parent).toBeCloseTo(100, 1);
+    }
+
+    // Базовый инвариант: обычный вид с 70% вероятностью рождает себе подобного.
+    expect(table.get("11111")?.get("11111")).toBe(70);
   });
 });
 
@@ -133,12 +150,20 @@ describe("pickChildFromProbabilities", () => {
 
 describe("pickChildSpecies", () => {
   it("выбирает ребёнка по таблице data/bacteria_probabilities.csv", () => {
-    // вид уникальности 3; он же является самым высоким уровнем
-    expect(pickChildSpecies("12243", () => 0)).toBe("12243");
-    expect(pickChildSpecies("12243", () => 0.99)).toBe("12243");
-    // у 11111 первым положительным ребёнком идёт он сам
-    expect(pickChildSpecies("11111", () => 0)).toBe("11111");
-    expect(pickChildSpecies("11111", () => 0.71)).toBe("11312");
+    const table = readBacteriaProbabilities();
+    const species = [...table.keys()];
+    expect(species.length).toBeGreaterThan(0);
+
+    // Результат должен совпадать с выбором по той же таблице (таблица может пересчитываться).
+    expect(pickChildSpecies("11111", () => 0)).toBe(pickChildFromProbabilities(table, "11111", () => 0));
+    expect(pickChildSpecies("11111", () => 0.99)).toBe(pickChildFromProbabilities(table, "11111", () => 0.99));
+
+    // Самый высокий уровень уникальности в текущем наборе рождает только себе подобных.
+    const maxUniqueness = Math.max(...species.map((name) => getUniqueness(name)));
+    const highest = species.find((name) => getUniqueness(name) === maxUniqueness);
+    expect(highest).toBeDefined();
+    expect(pickChildSpecies(highest!, () => 0)).toBe(highest);
+    expect(pickChildSpecies(highest!, () => 0.99)).toBe(highest);
   });
 
   it("fallback: нет строки родителя → сам родитель", () => {
