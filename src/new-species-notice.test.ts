@@ -19,7 +19,7 @@ function mount(): void {
     <div id="first-reproduction-notice" hidden></div>
     <div id="new-species-notice" hidden>
       <h1 id="new-species-title"></h1>
-      <video id="new-species-video"><source id="new-species-video-source" src="" type="video/mp4" /></video>
+      <img id="new-species-media" class="new-species-video" alt="" hidden />
       <p id="new-species-name"></p>
       <p id="new-species-text"></p>
       <button id="new-species-close" type="button">Класс!</button>
@@ -50,7 +50,7 @@ describe("new-species-notice", () => {
     expect(maybeShowNextNewSpeciesNotice()).toBe(true);
     expect(isNewSpeciesNoticeOpen()).toBe(true);
     expect(document.getElementById("new-species-name")?.textContent).toBe("Зубастикус коккус");
-    expect((document.getElementById("new-species-video-source") as HTMLSourceElement).getAttribute("src")).toBe("/gif/bacteria/11312.mp4");
+    expect((document.getElementById("new-species-media") as HTMLImageElement).getAttribute("src")).toBe("/gif/bacteria/11312.webp");
     expect(document.getElementById("new-species-text")?.textContent).toContain("редкий новый вид");
     expect(getSeenSpecies("ivan")).toContain("11312");
 

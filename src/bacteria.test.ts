@@ -38,18 +38,18 @@ describe("scanBacteriaDirectory", () => {
     cleanup();
   });
 
-  it("должен распознать .mp4 файлы и извлечь уникальность", () => {
-    writeFileSync(join(TEST_BACTERIA_DIR, "11111.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21211.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21321.mp4"), "");
+  it("должен распознать .webp файлы и извлечь уникальность", () => {
+    writeFileSync(join(TEST_BACTERIA_DIR, "11111.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21211.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21321.webp"), "");
 
     const files = readdirSync(TEST_BACTERIA_DIR, { encoding: "utf-8" });
 
     const bacteria: BacteriaEntry[] = [];
     let id = 1;
     for (const fileName of files) {
-      if (!fileName.toLowerCase().endsWith(".mp4")) continue;
-      const name = fileName.replace(/\.mp4$/i, "");
+      if (!fileName.toLowerCase().endsWith(".webp")) continue;
+      const name = fileName.replace(/\.webp$/i, "");
       const lastChar = name[name.length - 1];
       const uniqueness = parseInt(lastChar, 10);
       if (isNaN(uniqueness)) continue;
@@ -63,17 +63,17 @@ describe("scanBacteriaDirectory", () => {
     expect(bacteria[2]).toEqual({ id: 3, name: "21321", uniqueness: 1 });
   });
 
-  it("должен пропустить не-mp4 файлы", () => {
-    writeFileSync(join(TEST_BACTERIA_DIR, "11111.mp4"), "");
+  it("должен пропустить неподдерживаемые файлы", () => {
+    writeFileSync(join(TEST_BACTERIA_DIR, "11111.webp"), "");
     writeFileSync(join(TEST_BACTERIA_DIR, "21211.gif"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21321.mp4"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21321.webp"), "");
 
     const files = readdirSync(TEST_BACTERIA_DIR, { encoding: "utf-8" });
     const bacteria: BacteriaEntry[] = [];
     let id = 1;
     for (const fileName of files) {
-      if (!fileName.toLowerCase().endsWith(".mp4")) continue;
-      const name = fileName.replace(/\.mp4$/i, "");
+      if (!fileName.toLowerCase().endsWith(".webp")) continue;
+      const name = fileName.replace(/\.webp$/i, "");
       const lastChar = name[name.length - 1];
       const uniqueness = parseInt(lastChar, 10);
       if (isNaN(uniqueness)) continue;
@@ -87,16 +87,16 @@ describe("scanBacteriaDirectory", () => {
   });
 
   it("должен пропустить файлы без числовой уникальности", () => {
-    writeFileSync(join(TEST_BACTERIA_DIR, "11111.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "abcde.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21321.mp4"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "11111.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "abcde.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21321.webp"), "");
 
     const files = readdirSync(TEST_BACTERIA_DIR, { encoding: "utf-8" });
     const bacteria: BacteriaEntry[] = [];
     let id = 1;
     for (const fileName of files) {
-      if (!fileName.toLowerCase().endsWith(".mp4")) continue;
-      const name = fileName.replace(/\.mp4$/i, "");
+      if (!fileName.toLowerCase().endsWith(".webp")) continue;
+      const name = fileName.replace(/\.webp$/i, "");
       const lastChar = name[name.length - 1];
       const uniqueness = parseInt(lastChar, 10);
       if (isNaN(uniqueness)) continue;
@@ -110,16 +110,16 @@ describe("scanBacteriaDirectory", () => {
   });
 
   it("должен корректно извлекать разные уникальности", () => {
-    writeFileSync(join(TEST_BACTERIA_DIR, "11111.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21212.mp4"), "");
-    writeFileSync(join(TEST_BACTERIA_DIR, "21323.mp4"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "11111.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21212.webp"), "");
+    writeFileSync(join(TEST_BACTERIA_DIR, "21323.webp"), "");
 
     const files = readdirSync(TEST_BACTERIA_DIR, { encoding: "utf-8" });
     const bacteria: BacteriaEntry[] = [];
     let id = 1;
     for (const fileName of files) {
-      if (!fileName.toLowerCase().endsWith(".mp4")) continue;
-      const name = fileName.replace(/\.mp4$/i, "");
+      if (!fileName.toLowerCase().endsWith(".webp")) continue;
+      const name = fileName.replace(/\.webp$/i, "");
       const lastChar = name[name.length - 1];
       const uniqueness = parseInt(lastChar, 10);
       if (isNaN(uniqueness)) continue;

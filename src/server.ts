@@ -14,7 +14,7 @@ import {
   handleSubmitAnswer,
 } from "./auth/api.js";
 import { ensureUserLevelMigration } from "./auth/csv.js";
-import { BACTERIA_DIR, BACTERIA_NAMES_PATH, ensureBacteriaCsv, isMp4File } from "./bacteria.js";
+import { BACTERIA_DIR, BACTERIA_NAMES_PATH, ensureBacteriaCsv, isBacteriaAssetFile } from "./bacteria.js";
 
 /** Маршрутизирует API запросы к соответствующим обработчикам. */
 async function handleApiRequest(
@@ -125,7 +125,7 @@ function scheduleBacteriaRescan(): void {
 }
 
 /**
- * Отслеживает gif/bacteria/: только .mp4, только добавление/удаление/переименование.
+ * Отслеживает gif/bacteria/: поддерживаемые ассеты (.webp/.webm/.mp4), только добавление/удаление/переименование.
  * При изменениях пересоздаёт data/bacteria.csv.
  */
 function startBacteriaWatcher(): void {
@@ -144,8 +144,8 @@ function startBacteriaWatcher(): void {
         return;
       }
 
-      // Реагируем только на .mp4
-      if (name !== null && name.length > 0 && !isMp4File(name)) {
+      // Реагируем только на ассеты бактерий
+      if (name !== null && name.length > 0 && !isBacteriaAssetFile(name)) {
         return;
       }
 

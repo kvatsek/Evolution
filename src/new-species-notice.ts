@@ -171,21 +171,16 @@ export function showNewSpeciesNotice(item: NewSpeciesNoticeItem): void {
   const textEl = document.getElementById("new-species-text");
   if (textEl) textEl.textContent = getNewSpeciesNoticeText(item.uniqueness, item.name);
 
-  const video = document.getElementById("new-species-video") as HTMLVideoElement | null;
-  const source = document.getElementById("new-species-video-source") as HTMLSourceElement | null;
-  const src = `/gif/bacteria/${item.species}.mp4`;
-  if (source) source.src = src;
-  if (video) {
-    video.hidden = false;
-    video.load();
-    try {
-      const playResult = video.play();
-      if (playResult && typeof playResult.catch === "function") {
-        void playResult.catch(() => {});
-      }
-    } catch {
-      // игнорируем возможный запрет autoplay
-    }
+  const media = document.getElementById("new-species-media") as HTMLImageElement | null;
+  const src = `/gif/bacteria/${item.species}.webp`;
+  if (media) {
+    media.hidden = false;
+    media.src = src;
+    media.onerror = () => {
+      media.onerror = null;
+      // Fallback на mp4-кадр не используется (mp4 могут отсутствовать); скрываем битое изображение.
+      media.hidden = true;
+    };
   }
 
   notice.hidden = false;

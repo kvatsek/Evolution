@@ -1,41 +1,65 @@
 {
-  "lastProcessedHour": 25,
+  "lastProcessedHour": 55,
   "species": {
     "11111": {
-      "count": 20,
-      "lastReproductionHour": 25
+      "count": 48,
+      "lastReproductionHour": 55
+    },
+    "11145": {
+      "count": 1,
+      "lastReproductionHour": 41
     },
     "11312": {
-      "count": 5,
-      "lastReproductionHour": 25
+      "count": 20,
+      "lastReproductionHour": 55
     },
     "12232": {
-      "count": 9,
-      "lastReproductionHour": 24
+      "count": 24,
+      "lastReproductionHour": 54
     },
     "12243": {
-      "count": 6,
-      "lastReproductionHour": 25
+      "count": 15,
+      "lastReproductionHour": 53
     },
     "21211": {
-      "count": 17,
-      "lastReproductionHour": 25
+      "count": 45,
+      "lastReproductionHour": 55
     },
     "21321": {
-      "count": 11,
-      "lastReproductionHour": 25
+      "count": 33,
+      "lastReproductionHour": 55
+    },
+    "32241": {
+      "count": 18,
+      "lastReproductionHour": 55
     },
     "41131": {
-      "count": 13,
-      "lastReproductionHour": 25
+      "count": 46,
+      "lastReproductionHour": 55
+    },
+    "42231": {
+      "count": 20,
+      "lastReproductionHour": 55
+    },
+    "42312": {
+      "count": 12,
+      "lastReproductionHour": 54
     },
     "42332": {
-      "count": 3,
-      "lastReproductionHour": 25
+      "count": 18,
+      "lastReproductionHour": 55
+    },
+    "51313": {
+      "count": 12,
+      "lastReproductionHour": 53
     },
     "51321": {
-      "count": 12,
-      "lastReproductionHour": 25
+      "count": 40,
+      "lastReproductionHour": 55
+    },
+    "53214": {
+      "count": 2,
+      "lastReproductionHour": 27
     }
   }
 }
