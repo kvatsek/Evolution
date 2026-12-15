@@ -82,6 +82,10 @@ export interface BacteriaSpeciesView {
 /** Ответ `GET /api/bacteria`. */
 export interface BacteriaResponse {
   bacteria: BacteriaSpeciesView[];
+  /** Флаг: обучение про первую бактерию уже показывали. */
+  firstBacteriaNoticeShown?: boolean;
+  /** Флаг: обучение про первое размножение уже показывали. */
+  firstReproductionNoticeShown?: boolean;
 }
 
 /** Ответ API на отправку ответа. */
@@ -89,4 +93,8 @@ export interface SubmitAnswerResponse {
   newWeights: WeightEntry[];
   level?: number; // текущий уровень пользователя (может измениться при переходе)
   bacteria?: BacteriaSpeciesView[]; // коллекция бактерий (если обновлена)
+  /** Флаг: обучение про первую бактерию уже показывали. */
+  firstBacteriaNoticeShown?: boolean;
+  /** Флаг: обучение про первое размножение уже показывали. */
+  firstReproductionNoticeShown?: boolean;
 }

@@ -1,5 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { advanceBacteria } from "../bacteria-collection.js";
+import {
+  advanceBacteria,
+  getBacteriaNoticeFlags,
+  markBacteriaNoticeShown,
+} from "../bacteria-collection.js";
 import { generateSalt, hashPassword, verifyPassword } from "./crypto";
 import {
   addSolvedExample,
@@ -406,6 +410,7 @@ export async function handleSubmitAnswer(
 
   // Обновление коллекции бактерий: после обновления worldTime
   const bacteria = advanceBacteria(login, effectiveCorrectAnswers);
+  const noticeFlags = getBacteriaNoticeFlags(login);
 
   // Обновляем user, чтобы получить актуальный уровень
   const updatedUser = findUserByLogin(login);
@@ -417,7 +422,12 @@ export async function handleSubmitAnswer(
 
   // `bacteria` — актуальная коллекция; поле необязательное. По §5.3 его точно включаем,
   // когда изменился игровой час или коллекция была инициализирована; включаем всегда.
-  const response: SubmitAnswerResponse = { newWeights, level: updatedUser?.level, bacteria };
+  const response: SubmitAnswerResponse = {
+    newWeights,
+    level: updatedUser?.level,
+    bacteria,
+    ...noticeFlags,
+  };
   sendJson(res, 200, response);
 }
 
@@ -494,9 +504,41 @@ export async function handleGetBacteria(
 
   const correctAnswers = user.worldTime?.correctAnswers ?? 0;
   const bacteria = advanceBacteria(login, correctAnswers);
+  const noticeFlags = getBacteriaNoticeFlags(login);
 
-  const response: BacteriaResponse = { bacteria };
+  const response: BacteriaResponse = { bacteria, ...noticeFlags };
   sendJson(res, 200, response);
+}
+
+/**
+ * POST /api/bacteria-notice
+ * Помечает обучающее сообщение о бактериях как показанное. Требует Bearer токен.
+ */
+export async function handleMarkBacteriaNotice(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    sendJson(res, 401, { error: "Требуется авторизация" });
+    return;
+  }
+
+  const login = extractLoginByToken(token);
+  if (!login) {
+    sendJson(res, 401, { error: "Сессия истекла или токен недействителен" });
+    return;
+  }
+
+  const body = (await parseBody(req)) as { notice?: string };
+  const notice = body.notice;
+  if (notice !== "firstBacteria" && notice !== "firstReproduction") {
+    sendJson(res, 400, { error: "Неизвестный тип уведомления" });
+    return;
+  }
+
+  const flags = markBacteriaNoticeShown(login, notice);
+  sendJson(res, 200, { ok: true, ...flags });
 }
 
 /** Корректирует вес примера в массиве записей: верный ответ -1, неверный +2 (максимум 10). */

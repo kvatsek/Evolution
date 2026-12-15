@@ -3,6 +3,58 @@ import type { BacteriaSpeciesView } from "./auth/types.js";
 /** Первый вид, после появления которого показывается обучающее событие. */
 export const FIRST_BACTERIUM_SPECIES = "11111";
 
+/** Серверные флаги показа обучающих сообщений. */
+export interface BacteriaNoticeFlags {
+  firstBacteriaNoticeShown?: boolean;
+  firstReproductionNoticeShown?: boolean;
+}
+
+/** Текущее состояние флагов по логину (сервер — источник истины, localStorage — fallback). */
+let noticeFlagsByLogin: Record<string, { firstBacteriaNoticeShown: boolean; firstReproductionNoticeShown: boolean }> = {};
+
+/** Обновляет локальный кэш флагов из ответа сервера. */
+export function setBacteriaNoticeFlags(
+  flags: BacteriaNoticeFlags | undefined,
+  login: string = localStorage.getItem("authLogin") ?? "",
+): void {
+  if (!flags || !login) return;
+  noticeFlagsByLogin[login] = {
+    firstBacteriaNoticeShown: flags.firstBacteriaNoticeShown === true,
+    firstReproductionNoticeShown: flags.firstReproductionNoticeShown === true,
+  };
+}
+
+/** Сбрасывает локальный кэш флагов (при смене пользователя / тестах). */
+export function resetBacteriaNoticeFlags(login?: string): void {
+  if (login) {
+    delete noticeFlagsByLogin[login];
+    return;
+  }
+  noticeFlagsByLogin = {};
+}
+
+function getFlags(login: string): { firstBacteriaNoticeShown: boolean; firstReproductionNoticeShown: boolean } {
+  return noticeFlagsByLogin[login] ?? { firstBacteriaNoticeShown: false, firstReproductionNoticeShown: false };
+}
+
+/** Отправляет отметку на сервер (fire-and-forget). */
+async function persistNoticeShown(notice: "firstBacteria" | "firstReproduction"): Promise<void> {
+  try {
+    const token = localStorage.getItem("authToken");
+    if (!token) return;
+    await fetch("/api/bacteria-notice", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ notice }),
+    });
+  } catch {
+    // Не критично: localStorage остаётся fallback-ом.
+  }
+}
+
 /** Ключ `localStorage`, отмечающий, что событие уже было показано пользователю. */
 export function firstBacteriaStorageKey(login: string): string {
   return `firstBacteriaNoticeShown_${login}`;
@@ -108,9 +160,23 @@ export function maybeShowFirstBacteriaNotice(
   if (!hasFirstBacteria(collection)) return false;
 
   const key = firstBacteriaStorageKey(login);
-  if (localStorage.getItem(key) === "1") return false;
+  const flags = getFlags(login);
+  const localShown = localStorage.getItem(key) === "1";
+  if (flags.firstBacteriaNoticeShown === true || localShown) {
+    if (flags.firstBacteriaNoticeShown === true && !localShown) {
+      localStorage.setItem(key, "1");
+    }
+    // Миграция: если был только localStorage-флаг, дублируем на сервер.
+    if (localShown && flags.firstBacteriaNoticeShown !== true) {
+      setBacteriaNoticeFlags({ ...flags, firstBacteriaNoticeShown: true }, login);
+      void persistNoticeShown("firstBacteria");
+    }
+    return false;
+  }
 
   localStorage.setItem(key, "1");
+  setBacteriaNoticeFlags({ ...flags, firstBacteriaNoticeShown: true }, login);
+  void persistNoticeShown("firstBacteria");
   showFirstBacteriaNotice();
   return true;
 }
@@ -151,10 +217,23 @@ export function maybeShowFirstReproductionNotice(
   if (isFirstBacteriaNoticeOpen()) return false;
 
   const key = firstReproductionStorageKey(login);
-  if (localStorage.getItem(key) === "1") return false;
+  const flags = getFlags(login);
+  const localShown = localStorage.getItem(key) === "1";
+  if (flags.firstReproductionNoticeShown === true || localShown) {
+    if (flags.firstReproductionNoticeShown === true && !localShown) {
+      localStorage.setItem(key, "1");
+    }
+    if (localShown && flags.firstReproductionNoticeShown !== true) {
+      setBacteriaNoticeFlags({ ...flags, firstReproductionNoticeShown: true }, login);
+      void persistNoticeShown("firstReproduction");
+    }
+    return false;
+  }
   if (!getReproductionNoticeEl()) return false;
 
   localStorage.setItem(key, "1");
+  setBacteriaNoticeFlags({ ...flags, firstReproductionNoticeShown: true }, login);
+  void persistNoticeShown("firstReproduction");
   showFirstReproductionNotice();
   return true;
 }

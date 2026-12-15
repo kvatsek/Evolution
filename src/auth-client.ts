@@ -182,6 +182,8 @@ export async function submitAnswer(
   weights: { expression: string; weight: number }[];
   level?: number;
   bacteria?: BacteriaSpeciesView[];
+  firstBacteriaNoticeShown?: boolean;
+  firstReproductionNoticeShown?: boolean;
 }> {
   const token = getToken();
   if (!token) {
@@ -205,6 +207,8 @@ export async function submitAnswer(
       weights: data.newWeights ?? [],
       level: data.level,
       bacteria: Array.isArray(data.bacteria) ? (data.bacteria as BacteriaSpeciesView[]) : undefined,
+      firstBacteriaNoticeShown: data.firstBacteriaNoticeShown === true,
+      firstReproductionNoticeShown: data.firstReproductionNoticeShown === true,
     };
   } catch (err) {
     console.error("Не удалось отправить ответ:", (err as Error).message);
@@ -212,13 +216,28 @@ export async function submitAnswer(
   }
 }
 
-/** Загружает личную коллекцию; `null` означает ошибку загрузки, `[]` — пустую коллекцию. */
-export async function loadBacteriaOrNull(): Promise<BacteriaSpeciesView[] | null> {
+/** Данные коллекции бактерий и флагов уведомлений. */
+export interface BacteriaLoadResult {
+  bacteria: BacteriaSpeciesView[];
+  firstBacteriaNoticeShown: boolean;
+  firstReproductionNoticeShown: boolean;
+}
+
+/** Загружает личную коллекцию; `null` означает ошибку загрузки. */
+export async function loadBacteriaOrNull(): Promise<BacteriaLoadResult | null> {
   const token = getToken();
   if (!token) return null;
   try {
-    const data = await apiGet<{ bacteria?: BacteriaSpeciesView[] }>("/api/bacteria");
-    return Array.isArray(data.bacteria) ? data.bacteria : null;
+    const data = await apiGet<{
+      bacteria?: BacteriaSpeciesView[];
+      firstBacteriaNoticeShown?: boolean;
+      firstReproductionNoticeShown?: boolean;
+    }>("/api/bacteria");
+    return {
+      bacteria: Array.isArray(data.bacteria) ? data.bacteria : [],
+      firstBacteriaNoticeShown: data.firstBacteriaNoticeShown === true,
+      firstReproductionNoticeShown: data.firstReproductionNoticeShown === true,
+    };
   } catch {
     return null;
   }
@@ -226,8 +245,14 @@ export async function loadBacteriaOrNull(): Promise<BacteriaSpeciesView[] | null
 
 /** Загружает коллекцию бактерий текущего пользователя.
  * Если токена нет или запрос не удался — пустой массив. */
-export async function loadBacteria(): Promise<BacteriaSpeciesView[]> {
-  return (await loadBacteriaOrNull()) ?? [];
+export async function loadBacteria(): Promise<BacteriaLoadResult> {
+  return (
+    (await loadBacteriaOrNull()) ?? {
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    }
+  );
 }
 
 /** Получает DOM-элементы экрана входа. */

@@ -18,28 +18,27 @@ function rowSum(row: Map<string, number>): number {
 }
 
 describe("генерация bacteria_probabilities.csv", () => {
-  it("формирует строки 70% + 20% + 7% + 3%, масштабирует группы и переносит +3% при отсутствии +2", () => {
+  it("формирует строки 80% + 15% + 4% + 1%, масштабирует группы и переносит +1% при отсутствии +2", () => {
     const table = buildBacteriaProbabilities(ORIGINAL_SPECIES);
     expect(table.size).toBe(ORIGINAL_SPECIES.length);
 
     const first = table.get("11111")!;
-    expect(first.get("11111")).toBe(70);
-    // 20% между тремя другими видами уникальности 1.
-    expect(first.get("21211")).toBeCloseTo(20 / 3, 1);
-    expect(first.get("21321")).toBeCloseTo(20 / 3, 1);
-    expect(first.get("51321")).toBeCloseTo(20 / 3, 1);
-    // Сумма 6.67 + 6.67 + 6.66 округляется до 20 с коррекцией остатка.
-    expect((first.get("21211") ?? 0) + (first.get("21321") ?? 0) + (first.get("51321") ?? 0)).toBeCloseTo(20, 1);
-    expect(first.get("11312")).toBe(3.5); // уникальность +1: 7% между двумя видами
-    expect(first.get("42332")).toBe(3.5);
-    expect(first.get("12243")).toBe(3); // уникальность +2
+    expect(first.get("11111")).toBe(80);
+    // 15% между тремя другими видами уникальности 1.
+    expect(first.get("21211")).toBe(5);
+    expect(first.get("21321")).toBe(5);
+    expect(first.get("51321")).toBe(5);
+    expect((first.get("21211") ?? 0) + (first.get("21321") ?? 0) + (first.get("51321") ?? 0)).toBeCloseTo(15, 5);
+    expect(first.get("11312")).toBe(2); // уникальность +1: 4% между двумя видами
+    expect(first.get("42332")).toBe(2);
+    expect(first.get("12243")).toBe(1); // уникальность +2
     expect(rowSum(first)).toBeCloseTo(100, 5);
 
-    // Для U2 на U4 нет: +3% добавляется к U3; +1% и +20% распределяются по имеющимся видам.
+    // Для U2 на U4 нет: +1% добавляется к U3; +15% распределяются по имеющимся видам.
     const u2 = table.get("11312")!;
-    expect(u2.get("11312")).toBe(70);
-    expect(u2.get("42332")).toBe(20); // другой вид U2
-    expect(u2.get("12243")).toBe(10); // 7% + 3% на U3
+    expect(u2.get("11312")).toBe(80);
+    expect(u2.get("42332")).toBe(15); // другой вид U2
+    expect(u2.get("12243")).toBe(5); // 4% + 1% на U3
     expect(rowSum(u2)).toBeCloseTo(100, 5);
 
     // Самый высокий уровень производит только себе подобных.
@@ -59,19 +58,19 @@ describe("генерация bacteria_probabilities.csv", () => {
       expect(row.size, parent).toBe(ALL_SPECIES.length);
     }
 
-    // Новый вид U1 `41131` получает долю 20% среди U1 и участвует в U1-шаблоне.
+    // Новый вид U1 `41131` получает долю 15% среди U1 и участвует в U1-шаблоне.
     const first = table.get("11111")!;
-    expect(first.get("41131")).toBeCloseTo(5, 1); // 20% / четыре других U1
-    expect(first.get("21211")).toBeCloseTo(5, 1);
-    expect(first.get("12243")).toBeCloseTo(1.5, 1); // 3% U+2 / два вида U3
-    expect(first.get("51313")).toBeCloseTo(1.5, 1);
+    expect(first.get("41131")).toBeCloseTo(3.75, 2); // 15% / четыре других U1
+    expect(first.get("21211")).toBeCloseTo(3.75, 2);
+    expect(first.get("12243")).toBeCloseTo(0.5, 2); // 1% U+2 / два вида U3
+    expect(first.get("51313")).toBeCloseTo(0.5, 2);
 
-    // Новый вид U2 `12232` получает долю 20% среди других U2.
+    // Новый вид U2 `12232` получает долю 15% среди других U2.
     const u2 = table.get("11312")!;
-    expect(u2.get("12232")).toBeCloseTo(10, 1); // 20% / `12232`,`42332`
-    expect(u2.get("42332")).toBeCloseTo(10, 1);
-    expect(u2.get("12243")).toBeCloseTo(5, 1); // +1% + +2→+1: `12243`,`51313`
-    expect(u2.get("51313")).toBeCloseTo(5, 1);
+    expect(u2.get("12232")).toBeCloseTo(7.5, 2); // 15% / `12232`,`42332`
+    expect(u2.get("42332")).toBeCloseTo(7.5, 2);
+    expect(u2.get("12243")).toBeCloseTo(2.5, 2); // 4% + 1% (+2→+1): `12243`,`51313`
+    expect(u2.get("51313")).toBeCloseTo(2.5, 2);
 
     // `51313` — второй вид U3; виды U3 являются самым высоким уровнем и производят только себя.
     expect(table.get("12243")!.get("12243")).toBe(100);
@@ -98,7 +97,7 @@ describe("генерация bacteria_probabilities.csv", () => {
       const lines = raw.trimEnd().split("\n");
       expect(lines[0].split(",")).toEqual(["parent", ...[...ALL_SPECIES].sort()]);
       expect(lines).toHaveLength(ALL_SPECIES.length + 1);
-      expect(raw).toContain("11111,70.00,");
+      expect(raw).toContain("11111,80.00,");
       expect(raw).toMatch(/\d+\.\d{2}/);
 
       const parsed = parseBacteriaProbabilities(raw);

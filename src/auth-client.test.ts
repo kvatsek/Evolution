@@ -564,20 +564,32 @@ describe("loadBacteria", () => {
     ];
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve({ bacteria: collection }),
+      json: () => Promise.resolve({
+        bacteria: collection,
+        firstBacteriaNoticeShown: true,
+        firstReproductionNoticeShown: false,
+      }),
     });
     vi.stubGlobal("fetch", mockFetch);
 
     const result = await loadBacteria();
-    expect(result).toEqual(collection);
+    expect(result).toEqual({
+      bacteria: collection,
+      firstBacteriaNoticeShown: true,
+      firstReproductionNoticeShown: false,
+    });
   });
 
-  it("без токена — пустой массив, запрос не отправляется", async () => {
+  it("без токена — пустая коллекция, запрос не отправляется", async () => {
     const mockFetch = vi.fn();
     vi.stubGlobal("fetch", mockFetch);
 
     const result = await loadBacteria();
-    expect(result).toEqual([]);
+    expect(result).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
@@ -589,7 +601,11 @@ describe("loadBacteria", () => {
     });
     vi.stubGlobal("fetch", mockFetch);
 
-    expect(await loadBacteria()).toEqual([]);
+    expect(await loadBacteria()).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
   });
 
   it("при сетевой ошибке возвращается пустая коллекция", async () => {
@@ -597,7 +613,11 @@ describe("loadBacteria", () => {
     const mockFetch = vi.fn().mockRejectedValue(new Error("network"));
     vi.stubGlobal("fetch", mockFetch);
 
-    expect(await loadBacteria()).toEqual([]);
+    expect(await loadBacteria()).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
   });
 });
 
@@ -610,7 +630,11 @@ describe("loadBacteriaOrNull", () => {
   it("[] — пустая коллекция; null — ошибка; null — нет токена", async () => {
     localStorage.setItem("authToken", "test-token");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ bacteria: [] }) }));
-    expect(await loadBacteriaOrNull()).toEqual([]);
+    expect(await loadBacteriaOrNull()).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) }));
     expect(await loadBacteriaOrNull()).toBeNull();
@@ -626,10 +650,14 @@ describe("loadBacteriaOrNull", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("неверная форма ответа — null, не пустая коллекция", async () => {
+  it("неверная форма ответа — пустая коллекция с false-флагами", async () => {
     localStorage.setItem("authToken", "test-token");
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
-    expect(await loadBacteriaOrNull()).toBeNull();
+    expect(await loadBacteriaOrNull()).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
   });
 });
 

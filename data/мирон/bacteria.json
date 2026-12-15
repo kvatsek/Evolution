@@ -61,5 +61,7 @@
       "count": 2,
       "lastReproductionHour": 27
     }
-  }
+  },
+  "firstBacteriaNoticeShown": true,
+  "firstReproductionNoticeShown": true
 }

@@ -24,6 +24,10 @@ export interface BacteriaSpeciesState {
 export interface BacteriaState {
   lastProcessedHour: number;
   species: Record<string, BacteriaSpeciesState>;
+  /** Флаг: показано обучение про первую бактерию. */
+  firstBacteriaNoticeShown?: boolean;
+  /** Флаг: показано обучение про первое размножение. */
+  firstReproductionNoticeShown?: boolean;
 }
 
 /** Вид, рождающийся при появлении первого игрового часа. */
@@ -38,7 +42,12 @@ export function getBacteriaStatePath(login: string): string {
 
 /** Пустое состояние. */
 function createEmptyState(): BacteriaState {
-  return { lastProcessedHour: 0, species: {} };
+  return {
+    lastProcessedHour: 0,
+    species: {},
+    firstBacteriaNoticeShown: false,
+    firstReproductionNoticeShown: false,
+  };
 }
 
 /** Проверка «простой объект». */
@@ -117,9 +126,17 @@ function readRawBacteriaState(login: string): RawReadResult {
     lastProcessedHour = rawLastProcessed;
   }
 
+  const firstBacteriaNoticeShown = parsed.firstBacteriaNoticeShown === true;
+  const firstReproductionNoticeShown = parsed.firstReproductionNoticeShown === true;
+
   return {
     status: "ok",
-    state: { lastProcessedHour, species },
+    state: {
+      lastProcessedHour,
+      species,
+      firstBacteriaNoticeShown,
+      firstReproductionNoticeShown,
+    },
     lastProcessedHourPresent,
   };
 }
@@ -181,7 +198,12 @@ function cloneState(state: BacteriaState): BacteriaState {
   for (const [name, s] of Object.entries(state.species)) {
     species[name] = { count: s.count, lastReproductionHour: s.lastReproductionHour };
   }
-  return { lastProcessedHour: state.lastProcessedHour, species };
+  return {
+    lastProcessedHour: state.lastProcessedHour,
+    species,
+    firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
+    firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+  };
 }
 
 /**
@@ -196,7 +218,12 @@ export function ensureBacteriaState(login: string, correctAnswers: number): Bact
   const raw = readRawBacteriaState(login);
 
   if (raw.status !== "ok") {
-    const state: BacteriaState = { lastProcessedHour: currentHour, species: {} };
+    const state: BacteriaState = {
+      lastProcessedHour: currentHour,
+      species: {},
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    };
     if (currentHour >= 1) {
       state.species[FIRST_SPECIES] = { count: 1, lastReproductionHour: currentHour };
     }
@@ -237,7 +264,12 @@ export function advanceBacteria(
 
   // --- нет сохранённого состояния (файла нет или он повреждён): без обратной симуляции ---
   if (raw.status !== "ok") {
-    const state: BacteriaState = { lastProcessedHour: currentHour, species: {} };
+    const state: BacteriaState = {
+      lastProcessedHour: currentHour,
+      species: {},
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    };
     if (currentHour >= 1) {
       state.species[FIRST_SPECIES] = { count: 1, lastReproductionHour: currentHour };
     }
@@ -319,4 +351,34 @@ function toVisible(state: BacteriaState): BacteriaSpeciesView[] {
  */
 export function getVisibleBacteria(login: string): BacteriaSpeciesView[] {
   return toVisible(readBacteriaState(login));
+}
+
+/** Флаги показа обучающих сообщений о бактериях. */
+export interface BacteriaNoticeFlags {
+  firstBacteriaNoticeShown: boolean;
+  firstReproductionNoticeShown: boolean;
+}
+
+/** Возвращает флаги обучающих сообщений из `bacteria.json`. */
+export function getBacteriaNoticeFlags(login: string): BacteriaNoticeFlags {
+  const state = readBacteriaState(login);
+  return {
+    firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
+    firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+  };
+}
+
+/** Помечает обучающее сообщение как показанное в `bacteria.json`. */
+export function markBacteriaNoticeShown(
+  login: string,
+  notice: "firstBacteria" | "firstReproduction",
+): BacteriaNoticeFlags {
+  const state = readBacteriaState(login);
+  if (notice === "firstBacteria") state.firstBacteriaNoticeShown = true;
+  if (notice === "firstReproduction") state.firstReproductionNoticeShown = true;
+  writeBacteriaState(login, state);
+  return {
+    firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
+    firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+  };
 }

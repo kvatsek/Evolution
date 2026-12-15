@@ -41,6 +41,8 @@ import {
   isFirstReproductionNoticeOpen,
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
+  resetBacteriaNoticeFlags,
+  setBacteriaNoticeFlags,
 } from "./first-bacteria-notice.js";
 import {
   bootstrapNewSpeciesNotice,
@@ -151,6 +153,7 @@ formEl.addEventListener("submit", async (event) => {
 
     // Обновляем коллекцию бактерий, если сервер её прислал
     if (result.bacteria) renderBacteria(result.bacteria);
+    setBacteriaNoticeFlags(result);
     // После появления первой бактерии один раз объясняем, что будет дальше
     maybeShowFirstBacteriaNotice(result.bacteria);
     // После первого размножения отдельно объясняем, где показано количество
@@ -227,7 +230,10 @@ async function endGame(): Promise<void> {
   try {
     const loadedBacteria = await loadBacteriaOrNull();
     if (loadedBacteria === null) bacteriaLoadFailed = true;
-    else bacteria = loadedBacteria;
+    else {
+      bacteria = loadedBacteria.bacteria;
+      setBacteriaNoticeFlags(loadedBacteria);
+    }
   } catch {
     bacteriaLoadFailed = true;
   }
@@ -318,6 +324,7 @@ async function switchUser(): Promise<void> {
   hideFirstReproductionNotice(false);
   hideNewSpeciesNotice(false);
   clearNewSpeciesNoticeQueue();
+  resetBacteriaNoticeFlags();
   showLogin();
 
   const { loginInput, loginSelect } = getLoginElements();
@@ -390,11 +397,12 @@ async function showGame(): Promise<void> {
 
   // Коллекция бактерий: загрузить, показать слой, отрисовать
   showBacteriaLayer();
-  const bacteria = await loadBacteria();
-  renderBacteria(bacteria);
-  bootstrapNewSpeciesNotice(bacteria);
-  maybeShowFirstBacteriaNotice(bacteria);
-  maybeShowFirstReproductionNotice(bacteria);
+  const bacteriaData = await loadBacteria();
+  setBacteriaNoticeFlags(bacteriaData);
+  renderBacteria(bacteriaData.bacteria);
+  bootstrapNewSpeciesNotice(bacteriaData.bacteria);
+  maybeShowFirstBacteriaNotice(bacteriaData.bacteria);
+  maybeShowFirstReproductionNotice(bacteriaData.bacteria);
   maybeShowNextNewSpeciesNotice();
 
   if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen() && !isNewSpeciesNoticeOpen()) inputEl.focus();

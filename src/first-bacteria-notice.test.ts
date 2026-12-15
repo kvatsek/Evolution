@@ -14,6 +14,7 @@ import {
   isFirstReproductionNoticeOpen,
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
+  resetBacteriaNoticeFlags,
   showFirstBacteriaHelp,
   showFirstBacteriaNotice,
 } from "./first-bacteria-notice";
@@ -40,6 +41,7 @@ describe("first-bacteria-notice", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
     localStorage.clear();
+    resetBacteriaNoticeFlags();
     mountNotice();
   });
 

@@ -1,29 +1,35 @@
 {
-  "lastProcessedHour": 9,
+  "lastProcessedHour": 11,
   "species": {
     "11111": {
-      "count": 8,
-      "lastReproductionHour": 9
+      "count": 10,
+      "lastReproductionHour": 11
     },
     "21211": {
-      "count": 3,
-      "lastReproductionHour": 9
+      "count": 5,
+      "lastReproductionHour": 11
     },
     "21321": {
-      "count": 3,
-      "lastReproductionHour": 9
+      "count": 4,
+      "lastReproductionHour": 11
     },
     "41131": {
-      "count": 2,
-      "lastReproductionHour": 9
+      "count": 4,
+      "lastReproductionHour": 11
+    },
+    "41311": {
+      "count": 1,
+      "lastReproductionHour": 11
     },
     "42332": {
-      "count": 1,
-      "lastReproductionHour": 8
+      "count": 3,
+      "lastReproductionHour": 10
     },
     "51313": {
       "count": 1,
       "lastReproductionHour": 9
     }
-  }
+  },
+  "firstBacteriaNoticeShown": true,
+  "firstReproductionNoticeShown": true
 }

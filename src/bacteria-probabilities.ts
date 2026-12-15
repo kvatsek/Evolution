@@ -87,14 +87,14 @@ export function readBacteriaProbabilities(): Map<string, Map<string, number>> {
 
 /** Общая сумма вероятностей строки в сотых долях процента. */
 const TOTAL_PROBABILITY_UNITS = 10000;
-/** Вероятность рождения такого же вида: 70%. */
-const SAME_SPECIES_UNITS = 7000;
-/** Вероятность рождения другого вида той же уникальности: 20%. */
-const SAME_UNIQUENESS_UNITS = 2000;
-/** Вероятность рождения вида на один уровень уникальности выше: 7%. */
-const PLUS_ONE_UNIQUENESS_UNITS = 700;
-/** Вероятность рождения вида на два уровня уникальности выше: 3%. */
-const PLUS_TWO_UNIQUENESS_UNITS = 300;
+/** Вероятность рождения такого же вида: 80%. */
+const SAME_SPECIES_UNITS = 8000;
+/** Вероятность рождения другого вида той же уникальности: 15%. */
+const SAME_UNIQUENESS_UNITS = 1500;
+/** Вероятность рождения вида на один уровень уникальности выше: 4%. */
+const PLUS_ONE_UNIQUENESS_UNITS = 400;
+/** Вероятность рождения вида на два уровня уникальности выше: 1%. */
+const PLUS_TWO_UNIQUENESS_UNITS = 100;
 
 /**
  * Распределяет `totalUnits` поровну между получателями в сотых долях процента.
@@ -154,7 +154,7 @@ export function buildBacteriaProbabilities(speciesNames: string[]): Map<string, 
       let plusOneUnits = PLUS_ONE_UNIQUENESS_UNITS;
       let plusTwoUnits = PLUS_TWO_UNIQUENESS_UNITS;
       if (plusTwo.length === 0) {
-        // Если уровня на два выше нет, его 3% прибавляются к уровню на один выше.
+        // Если уровня на два выше нет, его 1% прибавляется к уровню на один выше.
         plusOneUnits += plusTwoUnits;
         plusTwoUnits = 0;
       }

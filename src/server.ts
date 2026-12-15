@@ -7,6 +7,7 @@ import {
   handleGetBacteria,
   handleGetWeights,
   handleLogin,
+  handleMarkBacteriaNotice,
   handleMe,
   handleRegister,
   handleSaveScore,
@@ -34,6 +35,8 @@ async function handleApiRequest(
     await handleSaveScore(req, res);
   } else if (method === "POST" && fullPath === "/api/submit-answer") {
     await handleSubmitAnswer(req, res);
+  } else if (method === "POST" && fullPath === "/api/bacteria-notice") {
+    await handleMarkBacteriaNotice(req, res);
   } else if (method === "GET" && fullPath === "/api/me") {
     await handleMe(req, res);
   } else if (method === "GET" && fullPath === "/api/weights") {
