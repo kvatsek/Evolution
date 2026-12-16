@@ -130,7 +130,7 @@ const WEIGHTS_HEADER = "expression,weight";
 const EXAMPLE_HEADER = "expression";
 export const INITIAL_WEIGHT = 5;
 /** Максимальный номер уровня. */
-export const MAX_LEVEL = 6;
+export const MAX_LEVEL = 8;
 
 // --- Функции для работы с папками пользователей ---
 
@@ -143,6 +143,8 @@ const EXAMPLES_PER_LEVEL: Record<number, string> = {
   4: "4_example.csv",
   5: "5_example.csv",
   6: "6_example.csv",
+  7: "7_example.csv",
+  8: "8_example.csv",
 };
 
 /** Возвращает путь к папке пользователя. */

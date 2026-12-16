@@ -179,7 +179,7 @@ describe("user level files", () => {
     });
 
     it("возвращает пустой массив для несуществующего уровня", () => {
-      const expressions = getAllExpressionsForLevel(7);
+      const expressions = getAllExpressionsForLevel(9);
       expect(expressions).toEqual([]);
     });
   });

@@ -676,7 +676,11 @@ describe("GET /api/bacteria", () => {
     let mock = createMockRes();
     await handleGetBacteria(req, mock.res);
     expect(mock._status).toBe(200);
-    expect(JSON.parse(mock._data)).toEqual({ bacteria: [] });
+    expect(JSON.parse(mock._data)).toEqual({
+      bacteria: [],
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
 
     updateUser(LOGIN, { worldTime: { correctAnswers: 10, totalHours: 1 } });
 

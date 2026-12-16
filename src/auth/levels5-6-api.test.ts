@@ -88,7 +88,7 @@ afterAll(() => {
   rmSync(getUserDataDir(LOGIN), { recursive: true, force: true });
 });
 
-describe("API: пятый и шестой уровни", () => {
+describe("API: переходы уровней 4→8", () => {
   it("переходит 4→5", async () => {
     const expression = prepareFinalAnswer(4);
     await submitCorrect(expression);
@@ -101,10 +101,22 @@ describe("API: пятый и шестой уровни", () => {
     expect(readLevel()).toBe(6);
   });
 
-  it("на 6-м уровне не создаёт уровень 7 и остаётся на 6", async () => {
+  it("переходит 6→7", async () => {
     const expression = prepareFinalAnswer(6);
     await submitCorrect(expression);
-    expect(readLevel()).toBe(6);
-    expect(getAllExpressionsForLevel(7)).toEqual([]);
+    expect(readLevel()).toBe(7);
+  });
+
+  it("переходит 7→8", async () => {
+    const expression = prepareFinalAnswer(7);
+    await submitCorrect(expression);
+    expect(readLevel()).toBe(8);
+  });
+
+  it("на 8-м уровне не создаёт уровень 9 и остаётся на 8", async () => {
+    const expression = prepareFinalAnswer(8);
+    await submitCorrect(expression);
+    expect(readLevel()).toBe(8);
+    expect(getAllExpressionsForLevel(9)).toEqual([]);
   });
 });

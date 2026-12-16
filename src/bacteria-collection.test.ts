@@ -234,13 +234,20 @@ describe("чтение и запись bacteria.json", () => {
         "11111": { count: 4, lastReproductionHour: 3 },
         "21211": { count: 1, lastReproductionHour: 2 },
       },
+      firstBacteriaNoticeShown: true,
+      firstReproductionNoticeShown: false,
     };
     writeBacteriaState(TEST_LOGIN, state);
     expect(readBacteriaState(TEST_LOGIN)).toEqual(state);
   });
 
   it("если файла нет — создать состояние", () => {
-    expect(readBacteriaState(TEST_LOGIN)).toEqual({ lastProcessedHour: 0, species: {} });
+    expect(readBacteriaState(TEST_LOGIN)).toEqual({
+      lastProcessedHour: 0,
+      species: {},
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
   });
 
   it("путь к bacteria.json внутри папки пользователя", () => {
@@ -271,7 +278,12 @@ describe("чтение и запись bacteria.json", () => {
   it("повреждённый файл при чтении → пустое состояние + console.error", () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     writeRawState("]]]");
-    expect(readBacteriaState(TEST_LOGIN)).toEqual({ lastProcessedHour: 0, species: {} });
+    expect(readBacteriaState(TEST_LOGIN)).toEqual({
+      lastProcessedHour: 0,
+      species: {},
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
@@ -303,7 +315,12 @@ describe("ensureBacteriaState", () => {
   });
 
   it("пустое состояние до часа 1; повреждённый файл пересоздаётся", () => {
-    expect(ensureBacteriaState(TEST_LOGIN, 5)).toEqual({ lastProcessedHour: 0, species: {} });
+    expect(ensureBacteriaState(TEST_LOGIN, 5)).toEqual({
+      lastProcessedHour: 0,
+      species: {},
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+    });
     resetUserDir();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     writeRawState("nope");
