@@ -680,6 +680,7 @@ describe("GET /api/bacteria", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
 
     updateUser(LOGIN, { worldTime: { correctAnswers: 10, totalHours: 1 } });

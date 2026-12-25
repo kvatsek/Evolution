@@ -9,6 +9,7 @@ import {
   handleLogin,
   handleMarkBacteriaNotice,
   handleMe,
+  handlePeek,
   handleRegister,
   handleSaveScore,
   handleUsers,
@@ -45,6 +46,8 @@ async function handleApiRequest(
     await handleGetBacteria(req, res);
   } else if (method === "GET" && fullPath === "/api/users") {
     await handleUsers(req, res);
+  } else if (method === "GET" && path === "/api/peek") {
+    await handlePeek(req, res);
   } else {
     res.writeHead(404, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Not found" }));

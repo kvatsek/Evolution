@@ -13,6 +13,7 @@
     <div id="scene-overlay" aria-hidden="true"></div>
     <div id="bacteria-layer" hidden></div>
     <div id="world-time" class="world-time"></div>
+    <button id="peek-button" class="peek-button" type="button" hidden>Подглядеть</button>
     <div class="login-screen" id="login-screen" hidden>
       <h1>Вход</h1>
       <input id="login-input" type="text" placeholder="Логин" />
@@ -172,6 +173,72 @@
         <p id="new-species-name" class="new-species-name"></p>
         <p id="new-species-text" class="new-species-text"></p>
         <button id="new-species-close" type="button" class="new-species-close">Класс!</button>
+      </section>
+    </div>
+
+    <div class="first-bacteria-notice" id="peek-notice" hidden>
+      <section
+        class="first-bacteria-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="peek-notice-title"
+      >
+        <div class="first-bacteria-illustration" aria-hidden="true">🔭</div>
+        <h1 id="peek-notice-title">Можно подглядывать за мирами друзей!</h1>
+        <p>
+          Теперь ты можешь заглянуть к друзьям и узнать, какой у них уровень,
+          сколько времени прошло в их мире и какие знакомые тебе виды бактерий
+          там уже появились.
+        </p>
+        <button id="peek-notice-understand" type="button" class="first-reproduction-button">
+          Понятно
+        </button>
+      </section>
+    </div>
+
+    <div class="first-bacteria-notice" id="peek-modal" hidden>
+      <section
+        class="peek-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="peek-modal-title"
+      >
+        <button id="peek-close" type="button" class="peek-close" aria-label="Закрыть">×</button>
+        <h1 id="peek-modal-title">Подглядеть за другом 🔭</h1>
+        <form id="peek-form" class="peek-form">
+          <input
+            id="peek-login-input"
+            type="text"
+            placeholder="Логин друга"
+            autocomplete="off"
+          />
+          <button id="peek-submit" type="submit">Посмотреть</button>
+        </form>
+        <div id="peek-error-banner" class="peek-banner" role="alert" hidden></div>
+        <div id="peek-summary" class="peek-summary" hidden>
+          <h2 id="peek-summary-login"></h2>
+          <div class="peek-summary-stats">
+            <div class="game-end-stat">
+              <span>Уровень</span>
+              <strong id="peek-level"></strong>
+            </div>
+            <div class="game-end-stat">
+              <span>Время в мире</span>
+              <strong id="peek-world-time"></strong>
+            </div>
+            <div class="game-end-stat">
+              <span>Последний вход</span>
+              <strong id="peek-last-login"></strong>
+            </div>
+            <div class="game-end-stat">
+              <span>Количество видов</span>
+              <strong id="peek-species-count"></strong>
+            </div>
+          </div>
+          <h3>Бактерии по видам</h3>
+          <ul id="peek-bacteria-list" class="game-end-bacteria"></ul>
+          <p id="peek-bacteria-empty" hidden>Пока нет общих видов бактерий.</p>
+        </div>
       </section>
     </div>
 

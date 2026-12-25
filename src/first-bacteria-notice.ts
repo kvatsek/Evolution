@@ -7,10 +7,17 @@ export const FIRST_BACTERIUM_SPECIES = "11111";
 export interface BacteriaNoticeFlags {
   firstBacteriaNoticeShown?: boolean;
   firstReproductionNoticeShown?: boolean;
+  peekNoticeShown?: boolean;
+}
+
+interface NoticeFlags {
+  firstBacteriaNoticeShown: boolean;
+  firstReproductionNoticeShown: boolean;
+  peekNoticeShown: boolean;
 }
 
 /** Текущее состояние флагов по логину (сервер — источник истины, localStorage — fallback). */
-let noticeFlagsByLogin: Record<string, { firstBacteriaNoticeShown: boolean; firstReproductionNoticeShown: boolean }> = {};
+let noticeFlagsByLogin: Record<string, NoticeFlags> = {};
 
 /** Обновляет локальный кэш флагов из ответа сервера. */
 export function setBacteriaNoticeFlags(
@@ -21,6 +28,7 @@ export function setBacteriaNoticeFlags(
   noticeFlagsByLogin[login] = {
     firstBacteriaNoticeShown: flags.firstBacteriaNoticeShown === true,
     firstReproductionNoticeShown: flags.firstReproductionNoticeShown === true,
+    peekNoticeShown: flags.peekNoticeShown === true,
   };
 }
 
@@ -33,12 +41,16 @@ export function resetBacteriaNoticeFlags(login?: string): void {
   noticeFlagsByLogin = {};
 }
 
-function getFlags(login: string): { firstBacteriaNoticeShown: boolean; firstReproductionNoticeShown: boolean } {
-  return noticeFlagsByLogin[login] ?? { firstBacteriaNoticeShown: false, firstReproductionNoticeShown: false };
+function getFlags(login: string): NoticeFlags {
+  return noticeFlagsByLogin[login] ?? {
+    firstBacteriaNoticeShown: false,
+    firstReproductionNoticeShown: false,
+    peekNoticeShown: false,
+  };
 }
 
 /** Отправляет отметку на сервер (fire-and-forget). */
-async function persistNoticeShown(notice: "firstBacteria" | "firstReproduction"): Promise<void> {
+async function persistNoticeShown(notice: "firstBacteria" | "firstReproduction" | "peek"): Promise<void> {
   try {
     const token = localStorage.getItem("authToken");
     if (!token) return;
@@ -63,6 +75,11 @@ export function firstBacteriaStorageKey(login: string): string {
 /** Ключ `localStorage`, отмечающий, что событие первого размножения уже было показано. */
 export function firstReproductionStorageKey(login: string): string {
   return `firstBacteriaReproductionNoticeShown_${login}`;
+}
+
+/** Ключ `localStorage`, отмечающий, что баннер про подглядывание уже был показан. */
+export function peekNoticeStorageKey(login: string): string {
+  return `peekNoticeShown_${login}`;
 }
 
 /** Проверяет, есть ли в коллекции первая бактерия с положительным количеством. */
@@ -275,4 +292,112 @@ export function initFirstBacteriaNotice(onClose?: () => void): void {
 export function isFirstBacteriaNoticeOpen(): boolean {
   const notice = getNoticeEl();
   return notice ? !notice.hidden : false;
+}
+
+// --- Баннер разблокировки «Подглядеть» ---
+
+/** Возвращает элемент баннера «Подглядеть». */
+function getPeekNoticeEl(): HTMLElement | null {
+  return document.getElementById("peek-notice");
+}
+
+/** Показывает или скрывает кнопку «Подглядеть» на игровом экране. */
+export function setPeekButtonVisible(visible: boolean): void {
+  const button = document.getElementById("peek-button");
+  if (button) button.hidden = !visible;
+}
+
+/** Проверяет, открыт ли баннер нового вида через DOM (без циклического импорта). */
+function isNewSpeciesNoticeDomOpen(): boolean {
+  const notice = document.getElementById("new-species-notice");
+  return notice ? !notice.hidden : false;
+}
+
+/** Проверяет, открыты ли другие обучающие баннеры. */
+function isAnyOtherNoticeOpen(): boolean {
+  return (
+    isFirstBacteriaNoticeOpen() ||
+    isFirstReproductionNoticeOpen() ||
+    isNewSpeciesNoticeDomOpen()
+  );
+}
+
+/** Проверяет, открыт ли баннер «Подглядеть». */
+export function isPeekNoticeOpen(): boolean {
+  const notice = getPeekNoticeEl();
+  return notice ? !notice.hidden : false;
+}
+
+/** Открывает баннер «Подглядеть». */
+export function showPeekNotice(): void {
+  const notice = getPeekNoticeEl();
+  if (!notice) return;
+  notice.hidden = false;
+  document.getElementById("peek-notice-understand")?.focus();
+}
+
+/** Закрывает баннер «Подглядеть», разблокируя кнопку. */
+export function hidePeekNotice(restoreFocus: boolean = true): void {
+  const notice = getPeekNoticeEl();
+  if (notice) notice.hidden = true;
+  setPeekButtonVisible(true);
+
+  if (restoreFocus) {
+    const answerInput = document.getElementById("answer-input") as HTMLInputElement | null;
+    answerInput?.focus();
+  }
+}
+
+/**
+ * Показывает баннер «Подглядеть» один раз, когда произошло первое размножение
+ * (`totalCount >= 2`), либо просто показывает кнопку, если баннер уже видели.
+ * Возвращает `true`, если баннер был открыт этим вызовом.
+ */
+export function maybeShowPeekNotice(
+  collection: BacteriaSpeciesView[] | undefined,
+  login: string = localStorage.getItem("authLogin") ?? "",
+): boolean {
+  if (!hasFirstReproduction(collection)) {
+    setPeekButtonVisible(false);
+    return false;
+  }
+
+  const key = peekNoticeStorageKey(login);
+  const flags = getFlags(login);
+  const localShown = localStorage.getItem(key) === "1";
+  if (flags.peekNoticeShown === true || localShown) {
+    if (flags.peekNoticeShown === true && !localShown) {
+      localStorage.setItem(key, "1");
+    }
+    if (localShown && flags.peekNoticeShown !== true) {
+      setBacteriaNoticeFlags({ ...flags, peekNoticeShown: true }, login);
+      void persistNoticeShown("peek");
+    }
+    setPeekButtonVisible(true);
+    return false;
+  }
+
+  if (!getPeekNoticeEl() || isAnyOtherNoticeOpen()) {
+    // Баннер покажем позже (после закрытия других окон), но кнопку уже откроем,
+    // чтобы функция не потерялась для уже размножавшихся пользователей.
+    setPeekButtonVisible(true);
+    return false;
+  }
+
+  localStorage.setItem(key, "1");
+  setBacteriaNoticeFlags({ ...flags, peekNoticeShown: true }, login);
+  void persistNoticeShown("peek");
+  setPeekButtonVisible(false);
+  showPeekNotice();
+  return true;
+}
+
+/** Привязывает кнопку баннера «Подглядеть». Вызывать один раз при старте. */
+export function initPeekNotice(onClose?: () => void): void {
+  document
+    .getElementById("peek-notice-understand")
+    ?.addEventListener("click", () => {
+      hidePeekNotice();
+      onClose?.();
+    });
 }

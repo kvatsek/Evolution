@@ -6,7 +6,9 @@ import {
   advanceBacteria,
   ensureBacteriaState,
   getBacteriaStatePath,
+  getBacteriaNoticeFlags,
   getVisibleBacteria,
+  markBacteriaNoticeShown,
   readBacteriaState,
   writeBacteriaState,
   type BacteriaState,
@@ -236,6 +238,7 @@ describe("чтение и запись bacteria.json", () => {
       },
       firstBacteriaNoticeShown: true,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     };
     writeBacteriaState(TEST_LOGIN, state);
     expect(readBacteriaState(TEST_LOGIN)).toEqual(state);
@@ -247,6 +250,7 @@ describe("чтение и запись bacteria.json", () => {
       species: {},
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
   });
 
@@ -283,6 +287,7 @@ describe("чтение и запись bacteria.json", () => {
       species: {},
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -320,6 +325,7 @@ describe("ensureBacteriaState", () => {
       species: {},
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
     resetUserDir();
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -345,5 +351,24 @@ describe("getVisibleBacteria", () => {
       { species: "11111", count: 4 },
       { species: "21211", count: 2 },
     ]);
+  });
+});
+
+describe("флаги обучающих сообщений", () => {
+  it("peekNoticeShown сохраняется и читается", () => {
+    expect(getBacteriaNoticeFlags(TEST_LOGIN)).toEqual({
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
+    });
+
+    const flags = markBacteriaNoticeShown(TEST_LOGIN, "peek");
+    expect(flags).toEqual({
+      firstBacteriaNoticeShown: false,
+      firstReproductionNoticeShown: false,
+      peekNoticeShown: true,
+    });
+    expect(readBacteriaState(TEST_LOGIN).peekNoticeShown).toBe(true);
+    expect(getBacteriaNoticeFlags(TEST_LOGIN).peekNoticeShown).toBe(true);
   });
 });

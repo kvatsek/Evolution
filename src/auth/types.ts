@@ -86,6 +86,8 @@ export interface BacteriaResponse {
   firstBacteriaNoticeShown?: boolean;
   /** Флаг: обучение про первое размножение уже показывали. */
   firstReproductionNoticeShown?: boolean;
+  /** Флаг: баннер про подглядывание за мирами друзей уже показывали. */
+  peekNoticeShown?: boolean;
 }
 
 /** Ответ API на отправку ответа. */
@@ -97,4 +99,16 @@ export interface SubmitAnswerResponse {
   firstBacteriaNoticeShown?: boolean;
   /** Флаг: обучение про первое размножение уже показывали. */
   firstReproductionNoticeShown?: boolean;
+  /** Флаг: баннер про подглядывание за мирами друзей уже показывали. */
+  peekNoticeShown?: boolean;
+}
+
+/** Ответ `GET /api/peek`: сводка по миру другого игрока. */
+export interface PeekResponse {
+  login: string;
+  level: number;
+  worldTime: WorldTime;
+  lastLogin: string;
+  /** Виды целевого игрока, которые есть у текущего игрока. */
+  bacteria: BacteriaSpeciesView[];
 }

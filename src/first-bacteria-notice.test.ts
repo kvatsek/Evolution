@@ -9,14 +9,21 @@ import {
   hasFirstReproduction,
   hideFirstBacteriaNotice,
   hideFirstReproductionNotice,
+  hidePeekNotice,
   initFirstBacteriaNotice,
+  initPeekNotice,
   isFirstBacteriaNoticeOpen,
   isFirstReproductionNoticeOpen,
+  isPeekNoticeOpen,
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
+  maybeShowPeekNotice,
+  peekNoticeStorageKey,
   resetBacteriaNoticeFlags,
+  setBacteriaNoticeFlags,
   showFirstBacteriaHelp,
   showFirstBacteriaNotice,
+  showFirstReproductionNotice,
 } from "./first-bacteria-notice";
 
 /** Создаёт минимальную разметку события. */
@@ -33,6 +40,11 @@ function mountNotice(): void {
     <div id="first-reproduction-notice" hidden>
       <button id="first-reproduction-understand" type="button">Погнали скорее решать!</button>
     </div>
+    <div id="new-species-notice" hidden></div>
+    <div id="peek-notice" hidden>
+      <button id="peek-notice-understand" type="button">Понятно</button>
+    </div>
+    <button id="peek-button" hidden>Подглядеть</button>
     <input id="answer-input" type="text" />
   `;
 }
@@ -150,6 +162,51 @@ describe("first-bacteria-notice", () => {
     document.getElementById("first-reproduction-understand")!.click();
     expect(isFirstReproductionNoticeOpen()).toBe(false);
   });
+
+  it("баннер «Подглядеть» появляется при totalCount >= 2, один раз, и открывает кнопку", () => {
+    initPeekNotice();
+    const button = document.getElementById("peek-button")!;
+
+    expect(maybeShowPeekNotice([{ species: "11111", count: 1 }], "ivan")).toBe(false);
+    expect(button.hidden).toBe(true);
+    expect(isPeekNoticeOpen()).toBe(false);
+
+    expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(true);
+    expect(isPeekNoticeOpen()).toBe(true);
+    expect(button.hidden).toBe(true);
+    expect(localStorage.getItem(peekNoticeStorageKey("ivan"))).toBe("1");
+    expect(peekNoticeStorageKey("ivan")).not.toBe(peekNoticeStorageKey("mary"));
+
+    document.getElementById("peek-notice-understand")!.click();
+    expect(isPeekNoticeOpen()).toBe(false);
+    expect(button.hidden).toBe(false);
+
+    expect(maybeShowPeekNotice([{ species: "11111", count: 3 }], "ivan")).toBe(false);
+    expect(isPeekNoticeOpen()).toBe(false);
+    expect(button.hidden).toBe(false);
+  });
+
+  it("для пользователя с уже установленным флагом просто показывает кнопку (при первом входе)", () => {
+    const button = document.getElementById("peek-button")!;
+    setBacteriaNoticeFlags({ peekNoticeShown: true }, "olduser");
+
+    expect(maybeShowPeekNotice([{ species: "11111", count: 5 }], "olduser")).toBe(false);
+    expect(isPeekNoticeOpen()).toBe(false);
+    expect(button.hidden).toBe(false);
+    expect(localStorage.getItem(peekNoticeStorageKey("olduser"))).toBe("1");
+  });
+
+  it("не открывается поверх другого обучающего баннера", () => {
+    showFirstReproductionNotice();
+    expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(false);
+    expect(isPeekNoticeOpen()).toBe(false);
+    expect(localStorage.getItem(peekNoticeStorageKey("ivan"))).toBeNull();
+
+    hideFirstReproductionNotice(false);
+    expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(true);
+    hidePeekNotice(false);
+    expect(document.getElementById("peek-button")!.hidden).toBe(false);
+  });
 });
 
 describe("разметка первого появления бактерии", () => {
@@ -207,5 +264,24 @@ describe("разметка первого размножения", () => {
     expect(noticeHtml).toContain("таких бактерий две");
     expect(noticeHtml).toContain("У нового вида обычно стоит");
     expect(noticeHtml).toContain("Погнали скорее решать!");
+  });
+});
+
+describe("разметка баннера «Подглядеть»", () => {
+  it("содержит утверждённый текст и кнопку «Понятно»", () => {
+    const html = readFileSync(join(process.cwd(), "index.html"), "utf-8");
+    const noticeHtml = html.slice(
+      html.indexOf('id="peek-notice"'),
+      html.indexOf('id="peek-modal"'),
+    );
+
+    expect(noticeHtml).toContain("Можно подглядывать за мирами друзей!");
+    expect(noticeHtml).toContain("Теперь ты можешь заглянуть к друзьям");
+    expect(noticeHtml).toContain("какой у них уровень");
+    expect(noticeHtml).toContain("сколько времени прошло в их мире");
+    expect(noticeHtml).toContain("какие знакомые тебе виды бактерий");
+    expect(noticeHtml).toContain("Понятно");
+    expect(html).toContain('id="peek-button"');
+    expect(html).toContain(">Подглядеть</button>");
   });
 });

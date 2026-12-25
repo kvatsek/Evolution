@@ -148,6 +148,8 @@ function isOtherNoticeOpen(): boolean {
   if (first && !first.hidden) return true;
   const reproduction = document.getElementById("first-reproduction-notice");
   if (reproduction && !reproduction.hidden) return true;
+  const peek = document.getElementById("peek-notice");
+  if (peek && !peek.hidden) return true;
   return false;
 }
 

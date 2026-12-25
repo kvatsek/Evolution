@@ -28,6 +28,8 @@ export interface BacteriaState {
   firstBacteriaNoticeShown?: boolean;
   /** Флаг: показано обучение про первое размножение. */
   firstReproductionNoticeShown?: boolean;
+  /** Флаг: показано обучающее сообщение про подглядывание за мирами друзей. */
+  peekNoticeShown?: boolean;
 }
 
 /** Вид, рождающийся при появлении первого игрового часа. */
@@ -47,6 +49,7 @@ function createEmptyState(): BacteriaState {
     species: {},
     firstBacteriaNoticeShown: false,
     firstReproductionNoticeShown: false,
+    peekNoticeShown: false,
   };
 }
 
@@ -128,6 +131,7 @@ function readRawBacteriaState(login: string): RawReadResult {
 
   const firstBacteriaNoticeShown = parsed.firstBacteriaNoticeShown === true;
   const firstReproductionNoticeShown = parsed.firstReproductionNoticeShown === true;
+  const peekNoticeShown = parsed.peekNoticeShown === true;
 
   return {
     status: "ok",
@@ -136,6 +140,7 @@ function readRawBacteriaState(login: string): RawReadResult {
       species,
       firstBacteriaNoticeShown,
       firstReproductionNoticeShown,
+      peekNoticeShown,
     },
     lastProcessedHourPresent,
   };
@@ -203,6 +208,7 @@ function cloneState(state: BacteriaState): BacteriaState {
     species,
     firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
     firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+    peekNoticeShown: state.peekNoticeShown === true,
   };
 }
 
@@ -223,6 +229,7 @@ export function ensureBacteriaState(login: string, correctAnswers: number): Bact
       species: {},
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     };
     if (currentHour >= 1) {
       state.species[FIRST_SPECIES] = { count: 1, lastReproductionHour: currentHour };
@@ -269,6 +276,7 @@ export function advanceBacteria(
       species: {},
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     };
     if (currentHour >= 1) {
       state.species[FIRST_SPECIES] = { count: 1, lastReproductionHour: currentHour };
@@ -357,6 +365,7 @@ export function getVisibleBacteria(login: string): BacteriaSpeciesView[] {
 export interface BacteriaNoticeFlags {
   firstBacteriaNoticeShown: boolean;
   firstReproductionNoticeShown: boolean;
+  peekNoticeShown: boolean;
 }
 
 /** Возвращает флаги обучающих сообщений из `bacteria.json`. */
@@ -365,20 +374,23 @@ export function getBacteriaNoticeFlags(login: string): BacteriaNoticeFlags {
   return {
     firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
     firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+    peekNoticeShown: state.peekNoticeShown === true,
   };
 }
 
 /** Помечает обучающее сообщение как показанное в `bacteria.json`. */
 export function markBacteriaNoticeShown(
   login: string,
-  notice: "firstBacteria" | "firstReproduction",
+  notice: "firstBacteria" | "firstReproduction" | "peek",
 ): BacteriaNoticeFlags {
   const state = readBacteriaState(login);
   if (notice === "firstBacteria") state.firstBacteriaNoticeShown = true;
   if (notice === "firstReproduction") state.firstReproductionNoticeShown = true;
+  if (notice === "peek") state.peekNoticeShown = true;
   writeBacteriaState(login, state);
   return {
     firstBacteriaNoticeShown: state.firstBacteriaNoticeShown === true,
     firstReproductionNoticeShown: state.firstReproductionNoticeShown === true,
+    peekNoticeShown: state.peekNoticeShown === true,
   };
 }

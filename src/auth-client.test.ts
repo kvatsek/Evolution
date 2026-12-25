@@ -8,6 +8,7 @@ import {
   loadWeights,
   loadBacteria,
   loadBacteriaOrNull,
+  peekUser,
   submitAnswer,
   getLoginElements,
   showLoginError,
@@ -568,6 +569,7 @@ describe("loadBacteria", () => {
         bacteria: collection,
         firstBacteriaNoticeShown: true,
         firstReproductionNoticeShown: false,
+        peekNoticeShown: true,
       }),
     });
     vi.stubGlobal("fetch", mockFetch);
@@ -577,6 +579,7 @@ describe("loadBacteria", () => {
       bacteria: collection,
       firstBacteriaNoticeShown: true,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: true,
     });
   });
 
@@ -589,6 +592,7 @@ describe("loadBacteria", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
     expect(mockFetch).not.toHaveBeenCalled();
   });
@@ -605,6 +609,7 @@ describe("loadBacteria", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
   });
 
@@ -617,6 +622,7 @@ describe("loadBacteria", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
   });
 });
@@ -634,6 +640,7 @@ describe("loadBacteriaOrNull", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
 
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: () => Promise.resolve({}) }));
@@ -657,6 +664,7 @@ describe("loadBacteriaOrNull", () => {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     });
   });
 });
@@ -703,5 +711,48 @@ describe("submitAnswer: bacteria", () => {
     const result = await submitAnswer("1+2", true, 1, 10);
     expect(result.weights).toEqual([]);
     expect(result.bacteria).toBeUndefined();
+  });
+});
+
+describe("peekUser", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it("кодирует логин, передаёт Bearer-токен и парсит ответ", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const payload = {
+      login: "друг & друг",
+      level: 3,
+      worldTime: { correctAnswers: 25, totalHours: 2 },
+      lastLogin: "2026-04-04T12:34:56.000Z",
+      bacteria: [{ species: "11111", count: 2, displayName: "Первая" }],
+    };
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve(payload),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await peekUser("друг & друг");
+
+    expect(mockFetch).toHaveBeenCalledWith("/api/peek?login=%D0%B4%D1%80%D1%83%D0%B3%20%26%20%D0%B4%D1%80%D1%83%D0%B3", {
+      method: "GET",
+      headers: { Authorization: "Bearer test-token" },
+    });
+    expect(result).toEqual(payload);
+  });
+
+  it("пробрасывает сообщение об ошибке API", async () => {
+    localStorage.setItem("authToken", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: "Ой, а такого игрока нет, уточни логин своего друга" }),
+    }));
+
+    await expect(peekUser("ghost")).rejects.toThrow(
+      "Ой, а такого игрока нет, уточни логин своего друга",
+    );
   });
 });

@@ -33,16 +33,22 @@ import {
   renderBacteria,
   showBacteriaLayer,
 } from "./bacteria-view.js";
+import type { BacteriaSpeciesView } from "./auth/types.js";
 import {
   hideFirstBacteriaNotice,
   hideFirstReproductionNotice,
+  hidePeekNotice,
   initFirstBacteriaNotice,
+  initPeekNotice,
   isFirstBacteriaNoticeOpen,
   isFirstReproductionNoticeOpen,
+  isPeekNoticeOpen,
   maybeShowFirstBacteriaNotice,
   maybeShowFirstReproductionNotice,
+  maybeShowPeekNotice,
   resetBacteriaNoticeFlags,
   setBacteriaNoticeFlags,
+  setPeekButtonVisible,
 } from "./first-bacteria-notice.js";
 import {
   bootstrapNewSpeciesNotice,
@@ -53,6 +59,12 @@ import {
   isNewSpeciesNoticeOpen,
   maybeShowNextNewSpeciesNotice,
 } from "./new-species-notice.js";
+import {
+  closePeekModal,
+  initPeekModal,
+  isPeekModalOpen,
+  openPeekModal,
+} from "./peek-modal.js";
 import { createGameEndSummary, renderGameEndSummary } from "./game-end-summary.js";
 
 const scoreEl = document.getElementById("score")!;
@@ -71,6 +83,7 @@ const userLoginEl = document.getElementById("user-login")!;
 const restartButton = document.getElementById("restart-button") as HTMLButtonElement;
 const switchUserButton = document.getElementById("switch-user-button") as HTMLButtonElement;
 const finishButton = document.getElementById("finish-button") as HTMLButtonElement;
+const peekButton = document.getElementById("peek-button") as HTMLButtonElement | null;
 const loginScreen = document.getElementById("login-screen")!;
 const registerScreen = document.getElementById("register-screen")!;
 
@@ -88,6 +101,13 @@ let currentLevel = 1;
 let worldTimeState = { correctAnswers: 0, totalHours: 0 };
 /** Время мира в часах на начало текущей / последней игры текущего пользователя. */
 let gameStartWorldHours = 0;
+/** Последняя загруженная коллекция бактерий текущего пользователя. */
+let currentBacteriaCollection: BacteriaSpeciesView[] = [];
+
+/** Показывает баннер «Подглядеть» (или кнопку, если баннер уже видели) для текущего пользователя. */
+function maybeShowPeekNoticeForCurrentUser(): void {
+  maybeShowPeekNotice(currentBacteriaCollection);
+}
 
 /** Генерирует новый пример на сложение на основе весов. */
 async function generateProblem(): Promise<void> {
@@ -120,7 +140,14 @@ async function loadWeightsForGame(): Promise<void> {
 /** Обрабатывает отправку формы: проверяет ответ и начисляет очки. */
 formEl.addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (isLevelUp || isFirstBacteriaNoticeOpen() || isFirstReproductionNoticeOpen() || isNewSpeciesNoticeOpen()) return;
+  if (
+    isLevelUp ||
+    isFirstBacteriaNoticeOpen() ||
+    isFirstReproductionNoticeOpen() ||
+    isNewSpeciesNoticeOpen() ||
+    isPeekNoticeOpen() ||
+    isPeekModalOpen()
+  ) return;
   hideError(errorEl);
 
   const outcome = processSubmit(inputEl.value, a, b, score, currentOperator);
@@ -152,7 +179,10 @@ formEl.addEventListener("submit", async (event) => {
     }
 
     // Обновляем коллекцию бактерий, если сервер её прислал
-    if (result.bacteria) renderBacteria(result.bacteria);
+    if (result.bacteria) {
+      currentBacteriaCollection = result.bacteria;
+      renderBacteria(result.bacteria);
+    }
     setBacteriaNoticeFlags(result);
     // После появления первой бактерии один раз объясняем, что будет дальше
     maybeShowFirstBacteriaNotice(result.bacteria);
@@ -161,6 +191,8 @@ formEl.addEventListener("submit", async (event) => {
     // Новые виды (кроме 11111) — яркий баннер, по одному за раз
     enqueueNewSpeciesNotices(result.bacteria);
     maybeShowNextNewSpeciesNotice();
+    // После первого размножения разблокируем «Подглядеть» и показываем баннер один раз
+    maybeShowPeekNoticeForCurrentUser();
 
     // Обновляем уровень, если сервер вернул новый
     if (result.level !== undefined && result.level > currentLevel) {
@@ -178,7 +210,12 @@ formEl.addEventListener("submit", async (event) => {
     await generateProblem();
     updateScore(scoreEl, score);
     inputEl.value = "";
-    if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen()) inputEl.focus();
+    if (
+      !isFirstBacteriaNoticeOpen() &&
+      !isFirstReproductionNoticeOpen() &&
+      !isPeekNoticeOpen() &&
+      !isPeekModalOpen()
+    ) inputEl.focus();
     return;
   }
 
@@ -206,6 +243,9 @@ async function endGame(): Promise<void> {
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
   hideNewSpeciesNotice(false);
+  hidePeekNotice(false);
+  closePeekModal(false);
+  setPeekButtonVisible(false);
   clearNewSpeciesNoticeQueue();
 
   if (saveErrorEl) {
@@ -269,6 +309,7 @@ function restartGame(): void {
   formEl.hidden = false;
   gameEndEl.hidden = true;
   showBacteriaLayer();
+  maybeShowPeekNoticeForCurrentUser();
   inputEl.value = "";
   inputEl.focus();
 }
@@ -281,6 +322,7 @@ function showLevelUp(): void {
   levelUpTextEl.textContent = `Уровень ${currentLevel}!`;
   levelUpEl.hidden = false;
   hideBacteriaLayer();
+  setPeekButtonVisible(false);
 }
 
 /** Возобновляет игру после показа экрана level-up. */
@@ -290,6 +332,7 @@ function resumeGame(): void {
   gameEl.hidden = false;
   formEl.hidden = false;
   showBacteriaLayer();
+  maybeShowPeekNoticeForCurrentUser();
   generateProblem();
   inputEl.focus();
 }
@@ -323,6 +366,10 @@ async function switchUser(): Promise<void> {
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
   hideNewSpeciesNotice(false);
+  hidePeekNotice(false);
+  closePeekModal(false);
+  setPeekButtonVisible(false);
+  currentBacteriaCollection = [];
   clearNewSpeciesNoticeQueue();
   resetBacteriaNoticeFlags();
   showLogin();
@@ -345,21 +392,35 @@ switchUserButton.addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   // Пока обучающее окно открыто, Escape закрывает его, а не завершает игру.
+  if (isPeekModalOpen()) {
+    event.preventDefault();
+    closePeekModal();
+    return;
+  }
+  if (isPeekNoticeOpen()) {
+    event.preventDefault();
+    hidePeekNotice();
+    maybeShowNextNewSpeciesNotice();
+    return;
+  }
   if (isFirstBacteriaNoticeOpen()) {
     event.preventDefault();
     hideFirstBacteriaNotice();
     maybeShowNextNewSpeciesNotice();
+    maybeShowPeekNoticeForCurrentUser();
     return;
   }
   if (isFirstReproductionNoticeOpen()) {
     event.preventDefault();
     hideFirstReproductionNotice();
     maybeShowNextNewSpeciesNotice();
+    maybeShowPeekNoticeForCurrentUser();
     return;
   }
   if (isNewSpeciesNoticeOpen()) {
     event.preventDefault();
     hideNewSpeciesNotice();
+    maybeShowPeekNoticeForCurrentUser();
     return;
   }
   if (!isGameOver) {
@@ -398,14 +459,23 @@ async function showGame(): Promise<void> {
   // Коллекция бактерий: загрузить, показать слой, отрисовать
   showBacteriaLayer();
   const bacteriaData = await loadBacteria();
+  currentBacteriaCollection = bacteriaData.bacteria;
   setBacteriaNoticeFlags(bacteriaData);
   renderBacteria(bacteriaData.bacteria);
   bootstrapNewSpeciesNotice(bacteriaData.bacteria);
   maybeShowFirstBacteriaNotice(bacteriaData.bacteria);
   maybeShowFirstReproductionNotice(bacteriaData.bacteria);
   maybeShowNextNewSpeciesNotice();
+  // Для уже размножавшихся пользователей баннер показывается при первом входе
+  maybeShowPeekNoticeForCurrentUser();
 
-  if (!isFirstBacteriaNoticeOpen() && !isFirstReproductionNoticeOpen() && !isNewSpeciesNoticeOpen()) inputEl.focus();
+  if (
+    !isFirstBacteriaNoticeOpen() &&
+    !isFirstReproductionNoticeOpen() &&
+    !isNewSpeciesNoticeOpen() &&
+    !isPeekNoticeOpen() &&
+    !isPeekModalOpen()
+  ) inputEl.focus();
 }
 
 /** Показывает экран входа и скрывает экраны игры и регистрации. */
@@ -419,6 +489,9 @@ function showLogin(): void {
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
   hideNewSpeciesNotice(false);
+  hidePeekNotice(false);
+  closePeekModal(false);
+  setPeekButtonVisible(false);
 }
 
 /** Показывает экран регистрации и скрывает экраны входа и игры. */
@@ -430,6 +503,9 @@ function showRegister(): void {
   hideFirstBacteriaNotice(false);
   hideFirstReproductionNotice(false);
   hideNewSpeciesNotice(false);
+  hidePeekNotice(false);
+  closePeekModal(false);
+  setPeekButtonVisible(false);
 }
 
 /** Обрабатывает вход пользователя. */
@@ -494,8 +570,21 @@ async function handleRegisterSubmit(
 async function checkAuth(): Promise<void> {
   initFirstBacteriaNotice(() => {
     maybeShowNextNewSpeciesNotice();
+    maybeShowPeekNoticeForCurrentUser();
   });
   initNewSpeciesNotice();
+  document.getElementById("new-species-close")?.addEventListener("click", () => {
+    maybeShowPeekNoticeForCurrentUser();
+  });
+  initPeekNotice(() => {
+    maybeShowNextNewSpeciesNotice();
+  });
+  initPeekModal(() => {
+    maybeShowNextNewSpeciesNotice();
+  });
+  peekButton?.addEventListener("click", () => {
+    openPeekModal();
+  });
   const elements = getLoginElements();
   const {
     loginInput,

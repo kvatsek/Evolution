@@ -1,4 +1,4 @@
-import type { BacteriaSpeciesView } from "./auth/types.js";
+import type { BacteriaSpeciesView, PeekResponse } from "./auth/types.js";
 
 /** Базовый URL API. */
 const API_BASE = "";
@@ -184,6 +184,7 @@ export async function submitAnswer(
   bacteria?: BacteriaSpeciesView[];
   firstBacteriaNoticeShown?: boolean;
   firstReproductionNoticeShown?: boolean;
+  peekNoticeShown?: boolean;
 }> {
   const token = getToken();
   if (!token) {
@@ -209,6 +210,7 @@ export async function submitAnswer(
       bacteria: Array.isArray(data.bacteria) ? (data.bacteria as BacteriaSpeciesView[]) : undefined,
       firstBacteriaNoticeShown: data.firstBacteriaNoticeShown === true,
       firstReproductionNoticeShown: data.firstReproductionNoticeShown === true,
+      peekNoticeShown: data.peekNoticeShown === true,
     };
   } catch (err) {
     console.error("Не удалось отправить ответ:", (err as Error).message);
@@ -216,11 +218,17 @@ export async function submitAnswer(
   }
 }
 
+/** Загружает сводку по миру другого игрока по логину. */
+export async function peekUser(login: string): Promise<PeekResponse> {
+  return apiGet<PeekResponse>(`/api/peek?login=${encodeURIComponent(login)}`);
+}
+
 /** Данные коллекции бактерий и флагов уведомлений. */
 export interface BacteriaLoadResult {
   bacteria: BacteriaSpeciesView[];
   firstBacteriaNoticeShown: boolean;
   firstReproductionNoticeShown: boolean;
+  peekNoticeShown: boolean;
 }
 
 /** Загружает личную коллекцию; `null` означает ошибку загрузки. */
@@ -232,11 +240,13 @@ export async function loadBacteriaOrNull(): Promise<BacteriaLoadResult | null> {
       bacteria?: BacteriaSpeciesView[];
       firstBacteriaNoticeShown?: boolean;
       firstReproductionNoticeShown?: boolean;
+      peekNoticeShown?: boolean;
     }>("/api/bacteria");
     return {
       bacteria: Array.isArray(data.bacteria) ? data.bacteria : [],
       firstBacteriaNoticeShown: data.firstBacteriaNoticeShown === true,
       firstReproductionNoticeShown: data.firstReproductionNoticeShown === true,
+      peekNoticeShown: data.peekNoticeShown === true,
     };
   } catch {
     return null;
@@ -251,6 +261,7 @@ export async function loadBacteria(): Promise<BacteriaLoadResult> {
       bacteria: [],
       firstBacteriaNoticeShown: false,
       firstReproductionNoticeShown: false,
+      peekNoticeShown: false,
     }
   );
 }

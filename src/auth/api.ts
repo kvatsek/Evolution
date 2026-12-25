@@ -27,6 +27,7 @@ import type {
   BacteriaResponse,
   LoginResponse,
   MeResponse,
+  PeekResponse,
   RegisterResponse,
   SaveScoreResponse,
   SubmitAnswerResponse,
@@ -510,6 +511,106 @@ export async function handleGetBacteria(
   sendJson(res, 200, response);
 }
 
+/** Сообщение, когда логин друга не найден. */
+export const PEEK_USER_NOT_FOUND = "Ой, а такого игрока нет, уточни логин своего друга";
+
+/** Сообщение, когда пытаются подглядеть за собой. */
+export const PEEK_SELF_MESSAGE = "Это твой мир 🙂 Введи логин друга";
+
+/** Формирует сообщение для ещё не зародившегося мира. */
+export function peekWorldTooYoungMessage(login: string): string {
+  return `Мир ${login} еще только зарождается, и за этим волшебным моментом пока нельзя подглядывать`;
+}
+
+/**
+ * GET /api/peek?login=...
+ * Возвращает сводку по миру другого игрока по его логину. Требует Bearer токен.
+ * Показывает только те виды бактерий, которые есть у текущего игрока.
+ */
+export async function handlePeek(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    sendJson(res, 401, { error: "Требуется авторизация" });
+    return;
+  }
+
+  const currentLogin = extractLoginByToken(token);
+  if (!currentLogin) {
+    sendJson(res, 401, { error: "Сессия истекла или токен недействителен" });
+    return;
+  }
+
+  const currentUser = findUserByLogin(currentLogin);
+  if (!currentUser) {
+    sendJson(res, 404, { error: "Пользователь не найден" });
+    return;
+  }
+
+  let targetLogin = "";
+  try {
+    const url = new URL(req.url ?? "", "http://localhost");
+    targetLogin = (url.searchParams.get("login") ?? "").trim();
+  } catch {
+    sendJson(res, 400, { error: "Укажите логин друга" });
+    return;
+  }
+
+  if (!targetLogin) {
+    sendJson(res, 400, { error: "Укажите логин друга" });
+    return;
+  }
+
+  const target = findUserByLogin(targetLogin);
+  if (!target) {
+    sendJson(res, 404, { error: PEEK_USER_NOT_FOUND });
+    return;
+  }
+
+  if (target.login.trim().toLowerCase() === currentUser.login.trim().toLowerCase()) {
+    sendJson(res, 400, { error: PEEK_SELF_MESSAGE });
+    return;
+  }
+
+  const targetWorldTime = target.worldTime ?? { correctAnswers: 0, totalHours: 0 };
+  if (targetWorldTime.totalHours < 2) {
+    sendJson(res, 400, { error: peekWorldTooYoungMessage(target.login) });
+    return;
+  }
+
+  const currentBacteria = advanceBacteria(
+    currentUser.login,
+    currentUser.worldTime?.correctAnswers ?? 0
+  );
+  const targetBacteria = advanceBacteria(
+    target.login,
+    targetWorldTime.correctAnswers
+  );
+
+  const currentSpecies = new Set(
+    currentBacteria.filter((item) => item.count > 0).map((item) => item.species)
+  );
+  const bacteria = targetBacteria.filter((item) => currentSpecies.has(item.species));
+
+  if (targetBacteria.length > 0 && bacteria.length === 0) {
+    console.error("[peek] Неожиданно пустое пересечение видов бактерий", {
+      currentLogin: currentUser.login,
+      targetLogin: target.login,
+    });
+  }
+
+  const response: PeekResponse = {
+    login: target.login,
+    level: target.level,
+    worldTime: targetWorldTime,
+    lastLogin: target.lastLogin,
+    bacteria,
+  };
+  sendJson(res, 200, response);
+}
+
 /**
  * POST /api/bacteria-notice
  * Помечает обучающее сообщение о бактериях как показанное. Требует Bearer токен.
@@ -532,7 +633,7 @@ export async function handleMarkBacteriaNotice(
 
   const body = (await parseBody(req)) as { notice?: string };
   const notice = body.notice;
-  if (notice !== "firstBacteria" && notice !== "firstReproduction") {
+  if (notice !== "firstBacteria" && notice !== "firstReproduction" && notice !== "peek") {
     sendJson(res, 400, { error: "Неизвестный тип уведомления" });
     return;
   }
