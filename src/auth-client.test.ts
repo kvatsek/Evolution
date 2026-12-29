@@ -8,6 +8,7 @@ import {
   loadWeights,
   loadBacteria,
   loadBacteriaOrNull,
+  loadTopPlayers,
   peekUser,
   submitAnswer,
   getLoginElements,
@@ -714,6 +715,40 @@ describe("submitAnswer: bacteria", () => {
   });
 });
 
+
+describe("loadTopPlayers", () => {
+  it("загружает рейтинг с Bearer-токеном", async () => {
+    localStorage.setItem("authToken", "test-token");
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          highestLevel: [{ login: "a", value: 5 }],
+          longestWorldTime: [{ login: "b", value: 10 }],
+          mostBacteriaSpecies: [{ login: "c", value: 3 }],
+        }),
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await loadTopPlayers();
+
+    expect(mockFetch).toHaveBeenCalledWith("/api/top-players", {
+      method: "GET",
+      headers: { Authorization: "Bearer test-token" },
+    });
+    expect(result.highestLevel).toEqual([{ login: "a", value: 5 }]);
+  });
+
+  it("пробрасывает сообщение об ошибке API", async () => {
+    localStorage.setItem("authToken", "test-token");
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: false,
+      json: () => Promise.resolve({ error: "Сессия истекла или токен недействителен" }),
+    }));
+
+    await expect(loadTopPlayers()).rejects.toThrow("Сессия истекла или токен недействителен");
+  });
+});
 describe("peekUser", () => {
   beforeEach(() => {
     localStorage.clear();

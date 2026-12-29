@@ -953,12 +953,19 @@ button:hover {
   }
 }
 
-/* --- Кнопка «Подглядеть» (правый верхний угол экрана, напротив времени) --- */
-.peek-button {
+/* --- Кнопки в правом верхнем углу экрана (напротив времени) --- */
+.game-corner-buttons {
   position: fixed;
   top: 15px;
   right: 15px;
   z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+
+.peek-button {
   padding: 0.7rem 1.2rem;
   border: 3px solid #fff;
   border-radius: 14px;
@@ -969,6 +976,7 @@ button:hover {
   cursor: pointer;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
   transition: transform 150ms ease, filter 150ms ease;
+  white-space: nowrap;
 }
 
 .peek-button:hover {
@@ -1128,9 +1136,12 @@ button:hover {
 }
 
 @media (max-width: 520px) {
-  .peek-button {
+  .game-corner-buttons {
     top: 10px;
     right: 10px;
+    gap: 8px;
+  }
+  .peek-button {
     padding: 0.55rem 0.85rem;
     font-size: 0.9rem;
   }
@@ -1140,6 +1151,70 @@ button:hover {
   .peek-summary .game-end-stat strong {
     font-size: 1.1rem;
   }
+}
+
+/* --- Окно «Лучшие игроки» --- */
+.top-players-subtitle {
+  margin: -0.2rem 0 0.9rem;
+  color: #4b4f6f;
+  font-weight: 700;
+}
+
+.top-players-loading {
+  margin: 0.8rem 0;
+  color: #4b4f6f;
+  font-weight: 700;
+}
+
+.top-players-section {
+  margin: 0.9rem 0;
+  text-align: left;
+}
+
+.top-players-section h2 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+  color: #24304a;
+}
+
+.top-players-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.top-player-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.95);
+  border: 2px solid rgba(107, 203, 119, 0.28);
+}
+
+.top-player-login {
+  font-weight: 800;
+  color: #24304a;
+  word-break: break-word;
+}
+
+.top-player-value {
+  color: #4b4f6f;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.top-players-empty {
+  margin: 0.8rem 0 0.2rem;
+  padding: 0.8rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #4b4f6f;
+  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {

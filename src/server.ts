@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { logEnd, logStart } from "./logger.js";
 import {
   handleGetBacteria,
+  handleGetTopPlayers,
   handleGetWeights,
   handleLogin,
   handleMarkBacteriaNotice,
@@ -44,6 +45,8 @@ async function handleApiRequest(
     await handleGetWeights(req, res);
   } else if (method === "GET" && fullPath === "/api/bacteria") {
     await handleGetBacteria(req, res);
+  } else if (method === "GET" && fullPath === "/api/top-players") {
+    await handleGetTopPlayers(req, res);
   } else if (method === "GET" && fullPath === "/api/users") {
     await handleUsers(req, res);
   } else if (method === "GET" && path === "/api/peek") {

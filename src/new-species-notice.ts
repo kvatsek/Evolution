@@ -150,6 +150,10 @@ function isOtherNoticeOpen(): boolean {
   if (reproduction && !reproduction.hidden) return true;
   const peek = document.getElementById("peek-notice");
   if (peek && !peek.hidden) return true;
+  const peekModal = document.getElementById("peek-modal");
+  if (peekModal && !peekModal.hidden) return true;
+  const topPlayers = document.getElementById("top-players-modal");
+  if (topPlayers && !topPlayers.hidden) return true;
   return false;
 }
 

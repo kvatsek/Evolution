@@ -34,6 +34,7 @@ describe("peek-summary", () => {
       level: 4,
       worldTime: { correctAnswers: 33, totalHours: 3 },
       lastLogin: "2026-04-04T12:34:56.000Z",
+      speciesCount: 5,
       bacteria: [
         { species: "21211", count: 2, displayName: "Вторая" },
         { species: "11111", count: 3, displayName: "Первая" },
@@ -44,7 +45,8 @@ describe("peek-summary", () => {
     expect(summary.level).toBe(4);
     expect(summary.worldTime).toBe("3 часа");
     expect(summary.lastLogin).toBe(formatLastLogin("2026-04-04T12:34:56.000Z"));
-    expect(summary.speciesCount).toBe(2);
+    expect(summary.speciesCount).toBe(5);
+    expect(summary.familiarSpeciesCount).toBe(2);
     expect(summary.bacteria).toEqual([
       { name: "Вторая", count: 2 },
       { name: "Первая", count: 3 },
@@ -60,6 +62,7 @@ describe("peek-summary", () => {
       level: 2,
       worldTime: { correctAnswers: 25, totalHours: 2 },
       lastLogin: "2026-04-04T12:34:56.000Z",
+      speciesCount: 3,
       bacteria: [{ species: "11111", count: 2, displayName: "Первая" }],
     });
 
@@ -69,7 +72,7 @@ describe("peek-summary", () => {
     expect(root.querySelector("#peek-level")!.textContent).toBe("2");
     expect(root.querySelector("#peek-world-time")!.textContent).toBe("2 часа");
     expect(root.querySelector("#peek-last-login")!.textContent).toBe(summary.lastLogin);
-    expect(root.querySelector("#peek-species-count")!.textContent).toBe("1");
+    expect(root.querySelector("#peek-species-count")!.textContent).toBe("3");
     expect(root.querySelectorAll("#peek-bacteria-list li")).toHaveLength(1);
     expect(root.querySelector("#peek-bacteria-list li")!.textContent).toContain("Первая");
     expect((root.querySelector("#peek-bacteria-empty") as HTMLElement).hidden).toBe(true);
@@ -79,10 +82,14 @@ describe("peek-summary", () => {
       level: 1,
       worldTime: { correctAnswers: 20, totalHours: 2 },
       lastLogin: "",
+      speciesCount: 2,
       bacteria: [],
     }));
+    expect(root.querySelector("#peek-species-count")!.textContent).toBe("2");
     expect(root.querySelectorAll("#peek-bacteria-list li")).toHaveLength(0);
-    expect((root.querySelector("#peek-bacteria-empty") as HTMLElement).hidden).toBe(false);
+    const empty = root.querySelector("#peek-bacteria-empty") as HTMLElement;
+    expect(empty.hidden).toBe(false);
+    expect(empty.textContent).toBe("Знакомых тебе видов пока нет.");
 
     root.remove();
   });

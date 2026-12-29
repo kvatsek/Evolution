@@ -109,6 +109,21 @@ export interface PeekResponse {
   level: number;
   worldTime: WorldTime;
   lastLogin: string;
+  /** Реальное количество видов бактерий в мире целевого игрока. */
+  speciesCount: number;
   /** Виды целевого игрока, которые есть у текущего игрока. */
   bacteria: BacteriaSpeciesView[];
+}
+
+/** Лидер в одной категории рейтинга «Лучшие игроки». */
+export interface TopPlayerItem {
+  login: string;
+  value: number;
+}
+
+/** Ответ `GET /api/top-players`: лидеры по трём номинациям. */
+export interface TopPlayersResponse {
+  highestLevel: TopPlayerItem[];
+  longestWorldTime: TopPlayerItem[];
+  mostBacteriaSpecies: TopPlayerItem[];
 }

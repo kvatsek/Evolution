@@ -163,6 +163,44 @@ export function readBacteriaState(login: string): BacteriaState {
 }
 
 /**
+ * Возвращает число видов бактерий с `count > 0` по сохранённому `bacteria.json`.
+ * Только чтение: не создаёт и не перезаписывает файл, не вызывает `advanceBacteria`
+ * и не читает названия видов. При отсутствии/повреждении файла возвращает 0.
+ */
+export function countBacteriaSpecies(login: string): number {
+  const path = getBacteriaStatePath(login);
+  if (!existsSync(path)) {
+    return 0;
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(path, "utf-8"));
+  } catch {
+    return 0;
+  }
+
+  if (!isPlainObject(parsed)) {
+    return 0;
+  }
+
+  const species = parsed.species;
+  if (!isPlainObject(species)) {
+    return 0;
+  }
+
+  let count = 0;
+  for (const value of Object.values(species)) {
+    if (!isPlainObject(value)) continue;
+    const n = value.count;
+    if (typeof n === "number" && Number.isFinite(n) && n > 0) {
+      count++;
+    }
+  }
+  return count;
+}
+
+/**
  * Записывает состояние `bacteria.json` атомарно:
  * полный файл сначала пишется во временный, затем `rename` поверх целевого.
  * При выключении/сбое предыдущее валидное состояние не остаётся усечённым.

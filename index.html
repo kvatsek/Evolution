@@ -13,7 +13,10 @@
     <div id="scene-overlay" aria-hidden="true"></div>
     <div id="bacteria-layer" hidden></div>
     <div id="world-time" class="world-time"></div>
-    <button id="peek-button" class="peek-button" type="button" hidden>Подглядеть</button>
+    <div class="game-corner-buttons">
+      <button id="peek-button" class="peek-button" type="button" hidden>Подглядеть</button>
+      <button id="top-players-button" class="peek-button" type="button" hidden>Лучшие игроки</button>
+    </div>
     <div class="login-screen" id="login-screen" hidden>
       <h1>Вход</h1>
       <input id="login-input" type="text" placeholder="Логин" />
@@ -235,10 +238,41 @@
               <strong id="peek-species-count"></strong>
             </div>
           </div>
-          <h3>Бактерии по видам</h3>
+          <h3>Знакомые тебе виды</h3>
           <ul id="peek-bacteria-list" class="game-end-bacteria"></ul>
-          <p id="peek-bacteria-empty" hidden>Пока нет общих видов бактерий.</p>
+          <p id="peek-bacteria-empty" hidden>Знакомых тебе видов пока нет.</p>
         </div>
+      </section>
+    </div>
+
+    <div class="first-bacteria-notice" id="top-players-modal" hidden>
+      <section
+        class="peek-card top-players-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="top-players-modal-title"
+      >
+        <button id="top-players-close" type="button" class="peek-close" aria-label="Закрыть">×</button>
+        <h1 id="top-players-modal-title">🏆 Лучшие игроки</h1>
+        <p class="top-players-subtitle">Рекорды всех миров</p>
+        <p id="top-players-loading" class="top-players-loading" hidden>Смотрю, кто в лидерах…</p>
+        <div id="top-players-error-banner" class="peek-banner" role="alert" hidden></div>
+        <div id="top-players-content" hidden>
+          <section class="top-players-section">
+            <h2>⭐ Самый высокий уровень</h2>
+            <ul id="top-players-level-list" class="top-players-list"></ul>
+          </section>
+          <section class="top-players-section">
+            <h2>⏳ Самое большое время мира</h2>
+            <ul id="top-players-time-list" class="top-players-list"></ul>
+          </section>
+          <section class="top-players-section">
+            <h2>🦠 Больше всего видов бактерий</h2>
+            <ul id="top-players-species-list" class="top-players-list"></ul>
+          </section>
+          <p id="top-players-empty" class="top-players-empty" hidden>Пока здесь пусто — стань первым рекордсменом!</p>
+        </div>
+        <button id="top-players-understand" type="button" class="first-reproduction-button">Понятно</button>
       </section>
     </div>
 

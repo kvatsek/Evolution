@@ -301,10 +301,13 @@ function getPeekNoticeEl(): HTMLElement | null {
   return document.getElementById("peek-notice");
 }
 
-/** Показывает или скрывает кнопку «Подглядеть» на игровом экране. */
+/** Показывает или скрывает кнопки «Подглядеть» и «Лучшие игроки» на игровом экране. */
 export function setPeekButtonVisible(visible: boolean): void {
-  const button = document.getElementById("peek-button");
-  if (button) button.hidden = !visible;
+  const peekButton = document.getElementById("peek-button");
+  if (peekButton) peekButton.hidden = !visible;
+
+  const topPlayersButton = document.getElementById("top-players-button");
+  if (topPlayersButton) topPlayersButton.hidden = !visible;
 }
 
 /** Проверяет, открыт ли баннер нового вида через DOM (без циклического импорта). */

@@ -65,6 +65,12 @@ import {
   isPeekModalOpen,
   openPeekModal,
 } from "./peek-modal.js";
+import {
+  closeTopPlayersModal,
+  initTopPlayersModal,
+  isTopPlayersModalOpen,
+  openTopPlayersModal,
+} from "./top-players-modal.js";
 import { createGameEndSummary, renderGameEndSummary } from "./game-end-summary.js";
 
 const scoreEl = document.getElementById("score")!;
@@ -84,6 +90,7 @@ const restartButton = document.getElementById("restart-button") as HTMLButtonEle
 const switchUserButton = document.getElementById("switch-user-button") as HTMLButtonElement;
 const finishButton = document.getElementById("finish-button") as HTMLButtonElement;
 const peekButton = document.getElementById("peek-button") as HTMLButtonElement | null;
+const topPlayersButton = document.getElementById("top-players-button") as HTMLButtonElement | null;
 const loginScreen = document.getElementById("login-screen")!;
 const registerScreen = document.getElementById("register-screen")!;
 
@@ -146,7 +153,8 @@ formEl.addEventListener("submit", async (event) => {
     isFirstReproductionNoticeOpen() ||
     isNewSpeciesNoticeOpen() ||
     isPeekNoticeOpen() ||
-    isPeekModalOpen()
+    isPeekModalOpen() ||
+    isTopPlayersModalOpen()
   ) return;
   hideError(errorEl);
 
@@ -214,7 +222,8 @@ formEl.addEventListener("submit", async (event) => {
       !isFirstBacteriaNoticeOpen() &&
       !isFirstReproductionNoticeOpen() &&
       !isPeekNoticeOpen() &&
-      !isPeekModalOpen()
+      !isPeekModalOpen() &&
+      !isTopPlayersModalOpen()
     ) inputEl.focus();
     return;
   }
@@ -245,6 +254,7 @@ async function endGame(): Promise<void> {
   hideNewSpeciesNotice(false);
   hidePeekNotice(false);
   closePeekModal(false);
+  closeTopPlayersModal(false);
   setPeekButtonVisible(false);
   clearNewSpeciesNoticeQueue();
 
@@ -322,6 +332,8 @@ function showLevelUp(): void {
   levelUpTextEl.textContent = `Уровень ${currentLevel}!`;
   levelUpEl.hidden = false;
   hideBacteriaLayer();
+  closePeekModal(false);
+  closeTopPlayersModal(false);
   setPeekButtonVisible(false);
 }
 
@@ -368,6 +380,7 @@ async function switchUser(): Promise<void> {
   hideNewSpeciesNotice(false);
   hidePeekNotice(false);
   closePeekModal(false);
+  closeTopPlayersModal(false);
   setPeekButtonVisible(false);
   currentBacteriaCollection = [];
   clearNewSpeciesNoticeQueue();
@@ -392,6 +405,12 @@ switchUserButton.addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   // Пока обучающее окно открыто, Escape закрывает его, а не завершает игру.
+  if (isTopPlayersModalOpen()) {
+    event.preventDefault();
+    closeTopPlayersModal();
+    maybeShowNextNewSpeciesNotice();
+    return;
+  }
   if (isPeekModalOpen()) {
     event.preventDefault();
     closePeekModal();
@@ -474,7 +493,8 @@ async function showGame(): Promise<void> {
     !isFirstReproductionNoticeOpen() &&
     !isNewSpeciesNoticeOpen() &&
     !isPeekNoticeOpen() &&
-    !isPeekModalOpen()
+    !isPeekModalOpen() &&
+    !isTopPlayersModalOpen()
   ) inputEl.focus();
 }
 
@@ -491,6 +511,7 @@ function showLogin(): void {
   hideNewSpeciesNotice(false);
   hidePeekNotice(false);
   closePeekModal(false);
+  closeTopPlayersModal(false);
   setPeekButtonVisible(false);
 }
 
@@ -505,6 +526,7 @@ function showRegister(): void {
   hideNewSpeciesNotice(false);
   hidePeekNotice(false);
   closePeekModal(false);
+  closeTopPlayersModal(false);
   setPeekButtonVisible(false);
 }
 
@@ -582,8 +604,14 @@ async function checkAuth(): Promise<void> {
   initPeekModal(() => {
     maybeShowNextNewSpeciesNotice();
   });
+  initTopPlayersModal(() => {
+    maybeShowNextNewSpeciesNotice();
+  });
   peekButton?.addEventListener("click", () => {
     openPeekModal();
+  });
+  topPlayersButton?.addEventListener("click", () => {
+    void openTopPlayersModal();
   });
   const elements = getLoginElements();
   const {

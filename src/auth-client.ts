@@ -1,4 +1,4 @@
-import type { BacteriaSpeciesView, PeekResponse } from "./auth/types.js";
+import type { BacteriaSpeciesView, PeekResponse, TopPlayersResponse } from "./auth/types.js";
 
 /** Базовый URL API. */
 const API_BASE = "";
@@ -221,6 +221,11 @@ export async function submitAnswer(
 /** Загружает сводку по миру другого игрока по логину. */
 export async function peekUser(login: string): Promise<PeekResponse> {
   return apiGet<PeekResponse>(`/api/peek?login=${encodeURIComponent(login)}`);
+}
+
+/** Загружает рейтинг лучших игроков. */
+export async function loadTopPlayers(): Promise<TopPlayersResponse> {
+  return apiGet<TopPlayersResponse>("/api/top-players");
 }
 
 /** Данные коллекции бактерий и флагов уведомлений. */

@@ -162,7 +162,7 @@ describe("GET /api/peek", () => {
     );
   });
 
-  it("возвращает сводку и только общие виды бактерий", async () => {
+  it("возвращает сводку: реальное количество видов и только знакомые виды", async () => {
     addTestUser(TARGET_LOGIN, { totalHours: 3, level: 4, lastLogin: "2026-04-04T12:34:56.000Z" });
     setBacteria(TARGET_LOGIN, {
       lastProcessedHour: 3,
@@ -184,13 +184,14 @@ describe("GET /api/peek", () => {
       level: 4,
       worldTime: { correctAnswers: 30, totalHours: 3 },
       lastLogin: "2026-04-04T12:34:56.000Z",
+      speciesCount: 2,
       bacteria: [{ species: "11111", count: 3, displayName: expect.any(String) }],
     });
     expect(parsed.passwordHash).toBeUndefined();
     expect(parsed.totalBacteria).toBeUndefined();
   });
 
-  it("при неожиданно пустом пересечении пишет ошибку в лог и возвращает пустой список", async () => {
+  it("если знакомых видов нет, возвращает реальное количество и пустой список знакомых", async () => {
     addTestUser(TARGET_LOGIN, { totalHours: 2 });
     setBacteria(TARGET_LOGIN, {
       lastProcessedHour: 2,
@@ -202,14 +203,14 @@ describe("GET /api/peek", () => {
       species: { "21211": { count: 1, lastReproductionHour: 0 } },
     });
 
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const token = createSession(CURRENT_LOGIN).token;
     const mock = createMockRes();
     await handlePeek(createGetReq(`/api/peek?login=${TARGET_LOGIN}`, token), mock.res);
 
     expect(mock._status).toBe(200);
-    expect(JSON.parse(mock._data).bacteria).toEqual([]);
-    expect(errorSpy).toHaveBeenCalled();
+    const parsed = JSON.parse(mock._data);
+    expect(parsed.speciesCount).toBe(1);
+    expect(parsed.bacteria).toEqual([]);
   });
 });
 

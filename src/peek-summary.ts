@@ -19,7 +19,10 @@ export interface PeekSummary {
   level: number;
   worldTime: string;
   lastLogin: string;
+  /** Реальное количество видов в мире друга. */
   speciesCount: number;
+  /** Количество видов, знакомых текущему игроку. */
+  familiarSpeciesCount: number;
   bacteria: PeekBacterium[];
 }
 
@@ -58,12 +61,18 @@ export function createPeekSummary(data: PeekResponse): PeekSummary {
     .filter((item) => item.count > 0)
     .sort((a, b) => a.name.localeCompare(b.name, "ru") || a.name.localeCompare(b.name));
 
+  const realSpeciesCount =
+    typeof data?.speciesCount === "number" && Number.isFinite(data.speciesCount) && data.speciesCount >= 0
+      ? Math.floor(data.speciesCount)
+      : bacteria.length;
+
   return {
     login: typeof data?.login === "string" ? data.login : "",
     level: normalizeCount(data?.level) || 1,
     worldTime: getWorldTimeDisplay(normalizeHours(data?.worldTime?.totalHours)),
     lastLogin: formatLastLogin(data?.lastLogin),
-    speciesCount: bacteria.length,
+    speciesCount: realSpeciesCount,
+    familiarSpeciesCount: bacteria.length,
     bacteria,
   };
 }
@@ -110,5 +119,11 @@ export function renderPeekSummary(root: HTMLElement, summary: PeekSummary): void
   }
 
   const empty = root.querySelector("#peek-bacteria-empty") as HTMLElement | null;
-  if (empty) empty.hidden = summary.bacteria.length > 0;
+  if (empty) {
+    empty.textContent =
+      summary.speciesCount > 0
+        ? "Знакомых тебе видов пока нет."
+        : "В этом мире бактерий пока нет.";
+    empty.hidden = summary.bacteria.length > 0;
+  }
 }

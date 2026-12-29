@@ -1,1 +1,5 @@
 login,passwordHash,lastLogin,totalScore,level,worldTime
+testleveluser,salt:hash,,0,8,{"correctAnswers":0,"totalHours":0}
+maxleveluser,salt:hash,,0,8,{}
+nozeroweightuser,salt:hash,,0,1,{}
+advanceuser,salt:hash,,0,1,{}

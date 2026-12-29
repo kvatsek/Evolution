@@ -34,6 +34,7 @@ import type {
   WeightEntry,
   WorldTime,
 } from "./types";
+import { getTopPlayers } from "../top-players.js";
 
 /** Парсит JSON тело запроса. */
 function parseBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -589,23 +590,18 @@ export async function handlePeek(
     targetWorldTime.correctAnswers
   );
 
+  const targetVisible = targetBacteria.filter((item) => item.count > 0);
   const currentSpecies = new Set(
     currentBacteria.filter((item) => item.count > 0).map((item) => item.species)
   );
-  const bacteria = targetBacteria.filter((item) => currentSpecies.has(item.species));
-
-  if (targetBacteria.length > 0 && bacteria.length === 0) {
-    console.error("[peek] Неожиданно пустое пересечение видов бактерий", {
-      currentLogin: currentUser.login,
-      targetLogin: target.login,
-    });
-  }
+  const bacteria = targetVisible.filter((item) => currentSpecies.has(item.species));
 
   const response: PeekResponse = {
     login: target.login,
     level: target.level,
     worldTime: targetWorldTime,
     lastLogin: target.lastLogin,
+    speciesCount: targetVisible.length,
     bacteria,
   };
   sendJson(res, 200, response);
@@ -640,6 +636,38 @@ export async function handleMarkBacteriaNotice(
 
   const flags = markBacteriaNoticeShown(login, notice);
   sendJson(res, 200, { ok: true, ...flags });
+}
+
+/**
+ * GET /api/top-players
+ * Возвращает лидеров по уровню, времени мира и количеству видов бактерий.
+ * Требует Bearer токен. Данные кэшируются на короткое время; случайная тройка
+ * выбирается при каждом запросе.
+ */
+export async function handleGetTopPlayers(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  const token = extractBearerToken(req);
+  if (!token) {
+    sendJson(res, 401, { error: "Требуется авторизация" });
+    return;
+  }
+
+  const login = extractLoginByToken(token);
+  if (!login) {
+    sendJson(res, 401, { error: "Сессия истекла или токен недействителен" });
+    return;
+  }
+
+  const user = findUserByLogin(login);
+  if (!user) {
+    sendJson(res, 404, { error: "Пользователь не найден" });
+    return;
+  }
+
+  const response = getTopPlayers();
+  sendJson(res, 200, response);
 }
 
 /** Корректирует вес примера в массиве записей: верный ответ -1, неверный +2 (максимум 10). */

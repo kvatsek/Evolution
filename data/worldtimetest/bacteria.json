@@ -1,0 +1,12 @@
+{
+  "lastProcessedHour": 2,
+  "species": {
+    "11111": {
+      "count": 1,
+      "lastReproductionHour": 2
+    }
+  },
+  "firstBacteriaNoticeShown": false,
+  "firstReproductionNoticeShown": false,
+  "peekNoticeShown": false
+}

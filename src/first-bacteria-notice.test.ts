@@ -45,6 +45,7 @@ function mountNotice(): void {
       <button id="peek-notice-understand" type="button">Понятно</button>
     </div>
     <button id="peek-button" hidden>Подглядеть</button>
+    <button id="top-players-button" hidden>Лучшие игроки</button>
     <input id="answer-input" type="text" />
   `;
 }
@@ -163,40 +164,48 @@ describe("first-bacteria-notice", () => {
     expect(isFirstReproductionNoticeOpen()).toBe(false);
   });
 
-  it("баннер «Подглядеть» появляется при totalCount >= 2, один раз, и открывает кнопку", () => {
+  it("баннер «Подглядеть» появляется при totalCount >= 2, один раз, и открывает обе кнопки", () => {
     initPeekNotice();
     const button = document.getElementById("peek-button")!;
+    const topPlayersButton = document.getElementById("top-players-button")!;
 
     expect(maybeShowPeekNotice([{ species: "11111", count: 1 }], "ivan")).toBe(false);
     expect(button.hidden).toBe(true);
+    expect(topPlayersButton.hidden).toBe(true);
     expect(isPeekNoticeOpen()).toBe(false);
 
     expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(true);
     expect(isPeekNoticeOpen()).toBe(true);
     expect(button.hidden).toBe(true);
+    expect(topPlayersButton.hidden).toBe(true);
     expect(localStorage.getItem(peekNoticeStorageKey("ivan"))).toBe("1");
     expect(peekNoticeStorageKey("ivan")).not.toBe(peekNoticeStorageKey("mary"));
 
     document.getElementById("peek-notice-understand")!.click();
     expect(isPeekNoticeOpen()).toBe(false);
     expect(button.hidden).toBe(false);
+    expect(topPlayersButton.hidden).toBe(false);
 
     expect(maybeShowPeekNotice([{ species: "11111", count: 3 }], "ivan")).toBe(false);
     expect(isPeekNoticeOpen()).toBe(false);
     expect(button.hidden).toBe(false);
+    expect(topPlayersButton.hidden).toBe(false);
   });
 
-  it("для пользователя с уже установленным флагом просто показывает кнопку (при первом входе)", () => {
+  it("для пользователя с уже установленным флагом просто показывает обе кнопки (при первом входе)", () => {
     const button = document.getElementById("peek-button")!;
+    const topPlayersButton = document.getElementById("top-players-button")!;
     setBacteriaNoticeFlags({ peekNoticeShown: true }, "olduser");
 
     expect(maybeShowPeekNotice([{ species: "11111", count: 5 }], "olduser")).toBe(false);
     expect(isPeekNoticeOpen()).toBe(false);
     expect(button.hidden).toBe(false);
+    expect(topPlayersButton.hidden).toBe(false);
     expect(localStorage.getItem(peekNoticeStorageKey("olduser"))).toBe("1");
   });
 
-  it("не открывается поверх другого обучающего баннера", () => {
+  it("не открывается поверх другого обучающего баннера, но кнопки разблокирует", () => {
+    const topPlayersButton = document.getElementById("top-players-button")!;
     showFirstReproductionNotice();
     expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(false);
     expect(isPeekNoticeOpen()).toBe(false);
@@ -206,6 +215,7 @@ describe("first-bacteria-notice", () => {
     expect(maybeShowPeekNotice([{ species: "11111", count: 2 }], "ivan")).toBe(true);
     hidePeekNotice(false);
     expect(document.getElementById("peek-button")!.hidden).toBe(false);
+    expect(topPlayersButton.hidden).toBe(false);
   });
 });
 
